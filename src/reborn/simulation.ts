@@ -8,6 +8,7 @@ import { World, inside, type Territory } from './world.js';
 import {visibleBasePropColliders} from './vehicle-decor-collision.js';
 import {vehicleStructureColliders} from './vehicle-structure-collision.js';
 import {infantryStructureColliders} from './infantry-structure-collision.js';
+import {aiOpeningDelay,type ShortMapTempo} from './small-map-opening.js';
 import {constructionVisualClearance} from './construction-spacing.js';
 import {segmentDistance} from './world-generation.js';
 import {canCaptureSector,captureSeconds} from './territory-warfare.js';
@@ -122,6 +123,8 @@ export class Simulation {
   missiles:Missile[]=[];blasts:Blast[]=[];
   seed:number; time=0; nextId=1; credits=[RULES.initialCredits as number,RULES.initialCredits as number];
   incomeClock=0; aiClock=0; status:'playing'|'victory'|'defeat'='playing';
+  /** A/B-only experiments; keep proven classic gameplay until measured improvement. */
+  smallMapTempo:ShortMapTempo='classic';
   stats:MatchStatistics=newMatchStatistics();
   units:Unit[]=[]; bases:Base[]=[]; territories:Territory[];
   visible=[new Uint8Array(RULES.grid**2),new Uint8Array(RULES.grid**2)];
@@ -918,7 +921,7 @@ export class Simulation {
       }
     }
     this.aiClock+=dt;
-    if((this.time>=RULES.aiOpeningDelay||this.needsHeadquarters(1))&&this.aiClock>=RULES.aiInterval){this.aiClock=0;this.think();}
+    if((this.time>=aiOpeningDelay(this.world.mapVersion,this.smallMapTempo)||this.needsHeadquarters(1))&&this.aiClock>=RULES.aiInterval){this.aiClock=0;this.think();}
     if(this.fogClock>=.2||ownershipChanged){this.fogClock=0;this.updateVision();}
     if((this.bootstrapLost(1)||this.bases.filter(b=>b.kind==='headquarters').length>=2&&this.bases.filter(b=>b.kind==='headquarters').every(b=>b.owner===0&&b.hp>0)&&campaignLayout(this.world.mapVersion,this.seed).starts[1].every(i=>this.territories[i].owner===0)))this.status='victory';
     if(this.bootstrapLost(0)||!this.bases.some(b=>b.owner===0&&b.hp>0&&['headquarters','barracks','factory','airfield'].includes(b.kind))&&this.count(0)===0)this.status='defeat';
