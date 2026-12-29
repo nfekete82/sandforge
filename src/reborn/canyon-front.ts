@@ -96,33 +96,6 @@ function shape(c:CanvasRenderingContext2D,pts:readonly Point[],color:string):voi
  c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));
  c.closePath();c.fillStyle=color;c.fill();
 }
-/** Broken paved service roads. Visual only: pathfinding remains governed by
- * the real ground grid. Segments have chipped shoulders, asphalt and faded paint. */
-export function paintCanyonRoads(c:CanvasRenderingContext2D,roads:readonly (readonly [Point,Point])[],seed:number):void{
- const random=mix(seed^0x73e8bfa4);c.save();c.lineCap='butt';c.lineJoin='round';
- for(const [from,to] of roads){
-  const d=dist(from,to);if(d<260||random()>.68)continue;
-  const parts=2+Math.floor(random()*2);
-  for(let k=0;k<parts;k++){
-   const t0=.06+k/parts*.84,t1=Math.min(.96,t0+.16+random()*.13);
-   const a={x:from.x+(to.x-from.x)*t0,y:from.y+(to.y-from.y)*t0};
-   const b={x:from.x+(to.x-from.x)*t1,y:from.y+(to.y-from.y)*t1};
-   const width=27+random()*13;
-   c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);
-   c.strokeStyle='#8b7555';c.lineWidth=width+9;c.stroke();
-   c.strokeStyle='#5b5b50';c.lineWidth=width;c.stroke();
-   c.strokeStyle='#77766a';c.lineWidth=width-5;c.stroke();
-   c.strokeStyle='#ddd3b08f';c.lineWidth=1.7;c.setLineDash([10,20]);c.stroke();c.setLineDash([]);
-   // Intermittent fractured paving and sand drifts.
-   for(let j=0;j<4;j++){
-    const t=.08+random()*.84,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;
-    c.strokeStyle='#2d302b85';c.lineWidth=.8+random();
-    c.beginPath();c.moveTo(x-width*.2,y-8);c.lineTo(x+width*.28,y+7);c.lineTo(x+width*.12,y+12);c.stroke();
-   }
-  }
- }
- c.restore();
-}
 function ridgeAtX(r:CanyonRidge,x:number):Point{
  for(let i=1;i<r.spine.length;i++)if(x<=r.spine[i].x){
   const a=r.spine[i-1],b=r.spine[i],t=Math.max(0,Math.min(1,(x-a.x)/(b.x-a.x)));
@@ -164,62 +137,5 @@ export function paintCanyonRidges(c:CanvasRenderingContext2D,ridges:readonly Can
     c.strokeStyle='#fbe0b080';c.beginPath();c.moveTo(high.x,high.y);c.lineTo(high2.x,high2.y);c.stroke();
    }
   }
- }
-}
-type Vertex={x:number;y:number;z:number};
-const project=(v:Vertex):Point=>({x:v.x,y:v.y-v.z});
-function wall(c:CanvasRenderingContext2D,vs:Vertex[],color:string):void{shape(c,vs.map(project),color);}
-export function paintCanyonRuins(c:CanvasRenderingContext2D,ruins:readonly CanyonRuin[]):void{
- for(const r of [...ruins].sort((a,b)=>a.y-b.y)){
-  c.save();c.translate(r.x,r.y);c.rotate(r.rotation);
-  const w=r.width*.5,d=r.depth*.5,h=r.height;
-  c.fillStyle='#5d422c42';c.beginPath();c.ellipse(7,12,w*1.35,d*.95,0,0,Math.PI*2);c.fill();
-  shape(c,[{x:-w-7,y:-d-5},{x:w+7,y:-d-5},{x:w+8,y:d+8},{x:-w-8,y:d+8}],'#c8a579');
-  // Modern tiny fragments are NOT miniature houses in the classic/2D
-  // renderer either. Only two low broken walls and a little loose masonry,
-  // with lots of open sand. Old Canyon versions always have taller ruins.
-  if(r.height<30){
-   const rand=mix(Math.round(r.x*43+r.y*97));
-   const halfH=r.height*.55;
-   wall(c,[{x:-w*.68,y:-d*.25,z:0},{x:w*.05,y:-d*.25,z:0},
-    {x:w*.05,y:-d*.25,z:halfH*.46},{x:-w*.25,y:-d*.25,z:halfH},
-    {x:-w*.68,y:-d*.25,z:halfH*.65}],'#b59b7c');
-   wall(c,[{x:-w*.57,y:-d*.25,z:0},{x:-w*.57,y:d*.34,z:0},
-    {x:-w*.57,y:d*.34,z:halfH*.33},{x:-w*.57,y:d*.10,z:halfH*.72},
-    {x:-w*.57,y:-d*.25,z:halfH*.70}],'#947d64');
-   for(let i=0;i<4;i++){
-    const x=(rand()-.5)*r.width*.65,y=(rand()-.5)*r.depth*.65;
-    const n=2+rand()*3;
-    wall(c,[{x,y,z:0},{x:x+n,y,z:0},
-     {x:x+n*.58,y:y-n*.45,z:n*.52}],'#c7ab87');
-   }
-   c.restore();continue;
-  }
-  // Exposed inner courtyard floor; faceted roof remnants read as broken
-  // masonry rather than a solid undamaged building.
-  shape(c,[{x:-w+8,y:-d+9},{x:w-8,y:-d+9},{x:w-8,y:d-8},{x:-w+8,y:d-8}],'#9d7a53');
-  wall(c,[{x:-w,y:-d,z:0},{x:w,y:-d,z:0},{x:w,y:-d,z:h},{x:-w,y:-d,z:h}],'#c8ad87');
-  wall(c,[{x:-w,y:-d,z:0},{x:-w,y:d,z:0},{x:-w,y:d,z:h*.48},{x:-w*.68,y:d*.35,z:h*.88},{x:-w,y:-d,z:h}],'#e0c29a');
-  wall(c,[{x:w,y:-d,z:0},{x:w,y:d,z:0},{x:w,y:d,z:h*.38},{x:w*.78,y:d*.1,z:h*.74},{x:w,y:-d,z:h}],'#bfa07c');
-  wall(c,[{x:-w,y:d,z:0},{x:w,y:d,z:0},{x:w*.83,y:d,z:h*.33},{x:w*.18,y:d,z:h*.17},{x:-w*.38,y:d,z:h*.65},{x:-w,y:d,z:h*.49}],'#d4b28a');
-  // Broken rooftop slab with a distinct top/edge, plus fractured wall rim.
-  if(r.variant!==2){
-   wall(c,[{x:-w,y:-d,z:h},{x:w*.15,y:-d,z:h},{x:w*.28,y:0,z:h*.9},{x:-w*.25,y:d*.12,z:h*.88},{x:-w,y:d*.15,z:h}],'#cdb58f');
-   wall(c,[{x:-w,y:d*.15,z:h},{x:-w*.25,y:d*.12,z:h*.88},{x:-w*.25,y:d*.12,z:h*.78},{x:-w,y:d*.15,z:h*.86}],'#83694c');
-  }
-  // Dark doorways and windows are on the visible front face. Scraps stay
-  // outside the collision footprint.
-  if(r.variant===1){
-   shape(c,[{x:-15,y:d-h*.42},{x:6,y:d-h*.42},{x:6,y:d},{x:-15,y:d}],'#4f4236');
-   shape(c,[{x:w*.42,y:d-h*.52},{x:w*.68,y:d-h*.52},{x:w*.68,y:d-h*.27},{x:w*.42,y:d-h*.27}],'#544637');
-  }
-  const random=mix(Math.round(r.x*43+r.y*97));
-  for(let i=0;i<15;i++){
-   const side=i%4,dx=(random()-.5)*r.width*1.7,dy=(random()-.5)*r.depth*1.9;
-   if(Math.abs(dx)<w*.75&&Math.abs(dy)<d*.75)continue;
-   const z=2+random()*9;
-   wall(c,[{x:dx,y:dy,z:0},{x:dx+z,y:dy,z:0},{x:dx+z*.5,y:dy-z*.55,z:z*.6}],[ '#c5a37c','#9c7854','#e1c19a','#ad8963'][side]);
-  }
-  c.restore();
  }
 }

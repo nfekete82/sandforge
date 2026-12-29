@@ -43,26 +43,61 @@ test('authored soldier model keeps its genuine blue/red shoulder, chest and helm
  assert.doesNotMatch(logic,/patch\(group,'TeamArmband_/);
  assert.doesNotMatch(logic,/patch\(group,'TeamChestPatch'/);
 });
-test('tanks and artillery use armour paint, Humvees retain door badges and bombers carry paint on their wings',()=>{
- for(const kind of ['tank','artillery','bomber']){
-  const node=new THREE.Group(),detail=new THREE.Group();node.add(detail);
-  const hull=new THREE.Mesh(new THREE.BoxGeometry(8,1,5),new THREE.MeshStandardMaterial());
-  detail.add(hull);
+test('tank and artillery identification stays on the rotating armour, rover door marks and bomber wing paint follow the team',()=>{
+ for(const kind of ['tank','artillery','rover','bomber']){
+  const node=new THREE.Group(),detail=new THREE.Group(),turret=new THREE.Group();
+  turret.name='Tank_Turret';
+  const housing=new THREE.Mesh(new THREE.BoxGeometry(8,1,6),new THREE.MeshStandardMaterial());
+  turret.add(housing);detail.add(turret);node.add(detail);
   const entry={node,detail};
   for(const owner of [0,1]){
-   assert.equal(attachTeamMarkings(entry,owner,kind,125,50),null);
-   assert.equal(node.children.length,1,'no floating group for '+kind);
-   if(kind==='bomber'){
-    const bands=detail.getObjectByName('SandforgeBomberFlushWingPaint');
-    assert.ok(bands?.geometry.getAttribute('position').count>0);
-    assert.equal('#'+bands.material.color.getHexString(),TEAM_MARKING_COLORS[owner]);
-   }else assert.equal(hull.material.userData.sandforgeArmourPaintOwner,owner);
+   const marks=attachTeamMarkings(entry,owner,kind,125,50);
+   if(kind==='rover'){
+    assert.equal(marks.userData.owner,owner);
+    for(const side of [-1,1])assert.ok(marks.getObjectByName('TeamDoor_'+side));
+    assert.equal(node.children.length,2);
+   }else{
+    assert.equal(marks,null);
+    assert.equal(node.children.length,1);
+    if(kind==='bomber'){
+     const wing=detail.getObjectByName('SandforgeBomberFlushWingPaint');
+     assert.equal('#'+wing.material.color.getHexString(),TEAM_MARKING_COLORS[owner]);
+     assert.ok(wing.isMesh&&wing.geometry.attributes.uv);
+     assert.equal(detail.userData.sandforgeBomberWingPaintOwner,owner);
+     wing.geometry.computeBoundingBox();
+     assert.ok(wing.geometry.boundingBox.min.x<0&&wing.geometry.boundingBox.max.x>0);
+    }else{
+     assert.equal(housing.material.userData.sandforgeArmourPaintOwner,owner);
+     assert.equal(housing.parent,turret);
+    }
+   }
   }
+  detachTeamMarkings(entry);
  }
- const entry={node:new THREE.Group()};
- assert.ok(attachTeamMarkings(entry,0,'rover',125,50).getObjectByName('TeamDoor_1'));
- assert.equal(attachTeamMarkings(entry,1,'rover',125,50).userData.owner,1);
- assert.equal(entry.node.children.length,1);
+});
+test('streamed tanks paint the real turret surface, preserve its maps and reuse the material across yaw changes',()=>{
+ const node=new THREE.Group(),entry={node};
+ let prev;
+ for(let stream=0;stream<2;stream++){
+  const model=new THREE.Group(),turret=new THREE.Group();
+  turret.name='Tank_Turret';
+  const original=new THREE.MeshStandardMaterial({map:new THREE.Texture(),normalMap:new THREE.Texture(),roughnessMap:new THREE.Texture()});
+  const housing=new THREE.Mesh(new THREE.BoxGeometry(.91,.37,.83),original);
+  housing.position.set(0,1.20,-.13);turret.add(housing);model.add(turret);
+  node.clear();node.add(model);entry.detail=model;
+  assert.equal(attachTeamMarkings(entry,0,'tank',95,46),null);
+  const paint=housing.material;
+  assert.notEqual(paint,original);assert.notEqual(paint,prev);
+  for(const role of ['map','normalMap','roughnessMap'])assert.equal(paint[role],original[role]);
+  const shader={vertexShader:'#include <common>\n#include <begin_vertex>',fragmentShader:'#include <common>\n#include <color_fragment>'};
+  paint.onBeforeCompile(shader);
+  assert.match(shader.fragmentShader,/sfArmourTop.*sfArmourHeight.*sfLeft.*sfRight/);
+  assert.match(shader.fragmentShader,/sfInk\*\.94/);
+  turret.rotation.y=.9;
+  attachTeamMarkings(entry,0,'tank',95,46);
+  assert.equal(housing.material,paint);assert.equal(housing.parent,turret);
+  assert.deepEqual(turret.children,[housing]);prev=paint;
+ }
  detachTeamMarkings(entry);
 });
 test('tank insignia follows its rotating GLB turret and preserves the authored material maps',()=>{
@@ -102,7 +137,7 @@ test('tank insignia follows its rotating GLB turret and preserves the authored m
 });
 test('badges are cosmetic, never interactive and kept outside persistent game state',()=>{
  const entry={node:new THREE.Group()},group=attachTeamMarkings(entry,0,'rover');
- assert.ok(group.children.length>0);
+ assert.equal(group.children.length,3);
  assert.ok(group.children.every(o=>o.userData.nonPlayable&&o.userData.visualOnly));
  assert.equal(new THREE.Raycaster(new THREE.Vector3(0,100,0),new THREE.Vector3(0,-1,0)).intersectObject(group,true).length,0);
  assert.ok(readFileSync('scripts/webgl-battlefield.js','utf8').includes('detachTeamMarkings(e)'));

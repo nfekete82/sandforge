@@ -153,13 +153,13 @@ export function installDesertSurfaceDetail(material,renderer){
    'vec3 sfMineral=texture2D(sfDesertGrain,sfDesertGround/'+DESERT_SURFACE_DETAIL.gritTileMetres.toFixed(1)+').rgb;',
    'sfMineral=mix(sfMineral,texture2D(sfDesertGrain,sfSandTwist/'+(DESERT_SURFACE_DETAIL.gritTileMetres*.47).toFixed(1)+').rgb,.22);',
    'float sfWindDrift=texture2D(sfDesertMask,sfSandTwist/'+DESERT_SURFACE_DETAIL.windTileMetres.toFixed(1)+').g;',
-   'vec2 sfRippleUV=sfSandTwist/'+DESERT_SURFACE_DETAIL.rippleTileMetres.toFixed(1)+';',
+   'vec2 sfRippleUV=(sfSandTwist+vec2(sfWindDrift-.5,sfBedMask-.5)*38.0)/'+DESERT_SURFACE_DETAIL.rippleTileMetres.toFixed(1)+';',
    'vec3 sfWindRipples=texture2D(sfDesertRipples,sfRippleUV).rgb;',
    'float sfRippleShade=(sfWindRipples.r-.5)*'+DESERT_SURFACE_DETAIL.rippleStrength.toFixed(3)+';',
    'diffuseColor.rgb=mix(diffuseColor.rgb,sfSediment,sfBedMask*'+DESERT_SURFACE_DETAIL.coverageStrength.toFixed(2)+');',
    'diffuseColor.rgb=mix(diffuseColor.rgb,sfMineral,'+DESERT_SURFACE_DETAIL.gritStrength.toFixed(3)+'*(.42+.5*sfBedMask));',
    '// Soft broad dune/hollow shading, continuous over all terrain chunks.',
-   'diffuseColor.rgb*=1.0+(.5-sfDesertZoning.r)*.063+(sfDuneZone-.5)*.034+(sfWindDrift-.5)*.044;',
+   'diffuseColor.rgb*=1.0+(.5-sfDesertZoning.r)*.096+(sfDuneZone-.5)*.052+(sfWindDrift-.5)*.071;',
    '// Soft sunlit ridges and sheltered troughs in the actual PBR ground material.',
    'diffuseColor.rgb*=clamp(1.0+sfRippleShade*sfWindZone,.88,1.12);'
   ].join('\n'));

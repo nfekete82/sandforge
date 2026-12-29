@@ -169,6 +169,8 @@ export async function installAuthenticDesertGroundBlending(material,renderer,{
     'float sfGravel=sfZones.g*'+weights[1].toFixed(3)+'*(.65+sfSlope*1.15);',
     'float sfSilt=sfZones.b*'+weights[2].toFixed(3)+'*(1.0-.35*sfSlope);',
     'float sfSand=.84;',
+    '// Compressed hardpan has a cooler mineral cast in exposed troughs.',
+    'diffuseColor.rgb*=mix(vec3(1.035,1.022,1.0),vec3(.88,.90,.93),sfZones.r);',
     'float sfSum=sfSand+sfHard+sfGravel+sfSilt;',
     '// Angled UV tiling prevents synchronized repetitions in adjacent biomes.',
     'vec2 sfHardUV=vec2(vSFGroundWorld.x*.866-vSFGroundWorld.y*.5,',

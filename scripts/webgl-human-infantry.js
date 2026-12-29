@@ -14,8 +14,8 @@ import {installSkinnedTrousers,disposeSkinnedTrousers} from './webgl-human-skinn
  */
 export const HUMAN_INFANTRY_REVISION='sandforge-human-infantry-v13-shared-team-kit-20261122';
 
-const ellipsoid=new THREE.SphereGeometry(1,20,14);
-const rounded=new RoundedBoxGeometry(1,1,1,3,.13);
+const ellipsoid=new THREE.SphereGeometry(1,14,10);
+const rounded=new RoundedBoxGeometry(1,1,1,2,.13);
 const dark=new THREE.MeshStandardMaterial({
  name:'SF_Human_RubberWebbing',color:'#31352f',roughness:.93,metalness:.015
 });

@@ -383,7 +383,7 @@ function camouflageNetMaterial(){
  if(!netPaint){
   netPaint=barracksPropMaterial('linenShade').clone();
   netPaint.name='Camouflage net fabric';
-  netPaint.setValues({vertexColors:true,side:THREE.DoubleSide,
+  netPaint.setValues({color:'#e2ddce',roughness:1,vertexColors:true,side:THREE.DoubleSide,
    transparent:true,opacity:.83,depthWrite:false});
  }
  return netPaint;

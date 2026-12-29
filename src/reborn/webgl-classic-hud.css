@@ -18,7 +18,7 @@
 .sf-rts .tools #sound::before{content:'♫';font:700 19px var(--display)}
 .sf-rts .tools #sound[aria-pressed=false]{color:#91816a}
 .sf-rts .tools #home{font-size:0}
-.sf-rts .tools #home::before{content:'⌂';font:700 22px var(--display)}
+
 .sf-rts .tools .sf-clock,.sf-rts .tools .sf-fps{font:700 12px var(--mono);padding:0 5px;color:#e4cb9c;white-space:nowrap}
 .sf-rts #sidebar{z-index:3;top:63px;bottom:14px;right:12px}
 .sf-rts .radar{position:relative}
@@ -630,6 +630,14 @@
 #sf-classic-root #sf-tabs button[hidden]{
  display:none!important;
 }
+#sf-classic-root #sf-tabs button.sf-building-scroll:not([hidden]){
+ flex:0 0 30px!important;
+ padding:0!important;
+ font-size:24px!important;
+ line-height:1!important;
+ color:#f2d697!important;
+}
+#sf-classic-root #sf-tabs button.sf-building-scroll:disabled{opacity:.45}
 /* Match the selector that forces production rows to display:flex!important.
    [hidden] must win at every breakpoint, otherwise other producer types remain
    visible even though JavaScript set section.hidden correctly. */
@@ -2116,6 +2124,9 @@
  box-sizing:border-box!important;
  gap:8px!important;
  padding:3px 4px 9px!important;
+ scroll-snap-type:x proximity;
+ scroll-padding-inline:4px;
+ scrollbar-color:#a48d61 #1c2727;
  overflow-x:auto!important;
  overflow-y:hidden!important;
  scrollbar-width:thin;
@@ -2124,10 +2135,11 @@
  .sf-group[data-sf-group="buildings"] button.catalog-card[data-build]{
  display:flex!important;
  flex-direction:column!important;
- flex:0 0 172px!important;
- width:172px!important;
- min-width:172px!important;
- max-width:172px!important;
+ flex:0 0 clamp(146px,calc((100% - 24px)/4),190px)!important;
+ width:auto!important;
+ min-width:146px!important;
+ max-width:190px!important;
+ scroll-snap-align:start;
  height:100%!important;
  min-height:0!important;
  max-height:100%!important;
@@ -2244,8 +2256,8 @@
 #sf-classic-root #sf-actions button.catalog-card[data-build].locked .sf-card-image img,
 #sf-classic-root #sf-actions button.catalog-card[data-build]:disabled .sf-card-image img[data-sf-icon-status="ready"],
 #sf-classic-root #sf-actions button.catalog-card[data-build].locked .sf-card-image img[data-sf-icon-status="ready"]{
- filter:grayscale(.78) saturate(.42) brightness(.68) blur(.75px)!important;
- opacity:.72!important;
+ filter:grayscale(.68) saturate(.65) brightness(.89) blur(.18px)!important;
+ opacity:.88!important;
  transform:scale(1)!important;
 }
 #sf-classic-root #sf-actions button.catalog-card[data-build]:disabled .card-meta,
@@ -2730,6 +2742,16 @@
  border:1px solid #627c73;background:#142321;
  color:#c3d4c7;
 }
+@media (min-width:1320px) and (min-height:820px){
+ #sf-classic-root button.sf-research-upgrade .sf-research-upgrade-icon{
+  flex-basis:100px;width:100px;height:100px;
+ }
+}
+#sf-classic-root .sf-research-upgrade-icon img{
+ display:none;width:100%;height:100%;object-fit:contain;
+}
+#sf-classic-root .sf-research-upgrade-icon img[data-sf-art-status="ready"]{display:block}
+#sf-classic-root .sf-research-upgrade-icon:has(img[data-sf-art-status="ready"]) svg{display:none}
 #sf-classic-root .sf-research-upgrade-icon svg{
  width:31px!important;height:31px!important;stroke-width:1.5;
 }
@@ -3110,4 +3132,73 @@
  #sf-bastion-upgrade:not([hidden]):disabled{
  background:#353a35;color:#b0ab9e;border-color:#696b58;
  opacity:.82;cursor:not-allowed;
+}
+
+/* Gold focus lines stay inside the scrolling dock. Keep labels and
+   portraits sharp in both locked and actionable states. */
+#sf-classic-root #sf-tools .sf-hud-label-icon{
+ display:block;width:17px;height:17px;margin:auto;pointer-events:none
+}
+#sf-classic-root #sf-tools button:has(.sf-hud-label-icon){padding:0!important}
+#sf-classic-root #sidebar .radar .compass{display:none}
+#sf-classic-root #sidebar .radar-caption{font-variant-numeric:tabular-nums}
+#sf-classic-root :is(.sf-clock,#sf-credits,.card-cost,#sf-capacity){font-variant-numeric:tabular-nums}
+#sf-classic-root #sf-actions button.catalog-card:enabled:hover{
+ border-color:#e0bb7a!important;box-shadow:inset 0 0 0 1px #e0bb7a66!important
+}
+#sf-classic-root button:focus-visible,dialog[id^="sf3d-"] :is(button,input,select):focus-visible{
+ outline:2px solid #f5cd86!important;outline-offset:-3px!important
+}
+#main-dialog .menu-button:disabled{opacity:.62!important}
+#sf3d-options-dialog{
+ padding:18px 24px!important;max-height:calc(100dvh - 26px)!important;
+ overflow-y:auto;scrollbar-color:#b79b6b #202925
+}
+#sf3d-options-dialog h1{font-size:clamp(23px,4vh,30px);margin:7px 0 9px}
+#sf3d-options-dialog label.sf3d-check{
+ min-height:32px;padding:3px 0;margin:3px 0;line-height:1.35;cursor:pointer
+}
+#sf3d-options-dialog label.sf3d-field{margin:8px 0}
+#sf3d-options-dialog label.sf3d-slider{margin:7px 0;font:500 13px/1.35 system-ui}
+#sf3d-options-dialog label.sf3d-slider span{margin-bottom:1px}
+#sf3d-options-dialog p{font:12px/1.45 system-ui;margin:8px 0}
+#sf3d-options-dialog #sf3d-audio-status:empty{display:none}
+#sf3d-options-dialog .dialog-actions{
+ position:sticky;bottom:-18px;padding:10px 0;margin:6px 0 0;
+ background:#282c25;border-top:1px solid #ad8b5355
+}
+@media (prefers-reduced-motion:no-preference){
+ #sf-classic-root :is(.sf-tool-button,.catalog-card,#sf-tabs button),#main-dialog .menu-button{
+  transition:background-color .13s,border-color .13s,box-shadow .13s,color .13s
+ }
+ #sf-classic-root .sf-tool-button:enabled:active,#main-dialog button:enabled:active{
+  transform:translateY(1px)
+ }
+ dialog[id^="sf3d-"][open]{animation:sf-dialog-in .14s ease-out}
+ @keyframes sf-dialog-in{from{opacity:.35}to{opacity:1}}
+}
+
+#sf-classic-root #sidebar #sf-engineer-shortcut {
+ float:right; cursor:pointer; padding:0 6px; min-height:17px;
+ border:1px solid #85704e; color:#f1d8a4; background:#283331;
+ font:600 10px/15px var(--mono);
+}
+#sf-classic-root #sidebar #sf-engineer-shortcut:is(:hover,:focus-visible){
+ background:#534430; border-color:#eed6a6;
+}
+
+/* Keep all five infantry cards together on a standard desktop. */
+@media(min-width:1280px){
+ #sf-classic-root #sf-actions .sf-group[data-sf-group="infantry"] .catalog-card[data-unit]{
+  --infantry-width:clamp(107px,calc(11vw - 33px),146px);
+  flex-basis:var(--infantry-width)!important;
+  width:var(--infantry-width)!important;
+  min-width:var(--infantry-width)!important;
+  max-width:var(--infantry-width)!important;
+ }
+ #sf-classic-root #sf-actions .sf-group[data-sf-group="infantry"] .sf-roster-section>h2{
+  width:100px!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis;
+ }
 }

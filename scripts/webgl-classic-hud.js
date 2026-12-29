@@ -24,11 +24,11 @@ export function installClassicHud(){
  <section class="radar hud frame" aria-label="Minikarte">
   <span class="compass west">W</span><span class="compass east">E</span>
   <canvas id="sf-map" width="224" height="224" aria-label="Minikarte – Linksklick bewegt die Kamera, Rechtsklick bewegt ausgewählte Einheiten"></canvas>
-  <div class="radar-caption"><span id="sf-exploration">WÜSTENFRONT / 3D</span><button type="button" class="sf-sector-shortcut" data-action="sectors" title="Sektorenübersicht öffnen"><span id="sf-sectors">0 SEKTOREN</span></button></div>
+  <div class="radar-caption"><span id="sf-exploration">RADAR</span><button type="button" class="sf-sector-shortcut" data-action="sectors" title="Sektorenübersicht öffnen"><span id="sf-sectors">0 SEKTOREN</span></button></div>
  </section>
  <section class="catalog hud frame" aria-label="Einheiten und Gebäude">
   <nav class="catalog-tabs" id="sf-tabs" aria-label="Katalog">
-   <button data-tab="buildings" aria-pressed="true">GEBÄUDE</button>
+   <button data-tab="buildings" aria-pressed="true" title="Baumenü öffnen">GEBÄUDE</button>
    <button data-tab="infantry" aria-pressed="false" hidden>INFANTERIE</button>
    <button data-tab="vehicles" aria-pressed="false" hidden>FAHRZEUGE</button>
    <button data-tab="aircraft" aria-pressed="false" hidden>FLUGZEUGE</button>
@@ -65,7 +65,7 @@ export function installClassicHud(){
   <div class="selection-copy" id="sf-selection"><small>BLAUE LEGION</small><strong>Keine Auswahl</strong></div>
  </div>
  <div class="command-group">
-  <div class="section-label">KOMMANDOS</div>
+  <div class="section-label">KOMMANDOS <button id="sf-engineer-shortcut" data-action="select-engineer" title="Pionier auswählen (P)" aria-keyshortcuts="P">PIONIER · P</button></div>
   <div class="commands" id="sf-command-buttons">
    <button data-action="stop" title="Stellung halten und Gegner im Waffenradius automatisch bekämpfen (X)">STOPP</button>
    <button data-action="return-base" title="Zur eigenen Basis marschieren und dort Stellung halten (G)">ZUR BASIS</button>
@@ -104,6 +104,13 @@ export function installClassicHud(){
   unload:'<path d="M12 3v13m-5-5 5 5 5-5M4 18v3h16v-3"/>',
   'missile-target':'<path d="M12 2c3 3 5 6 5 11v3H7v-3c0-5 2-8 5-11Z"/><path d="M7 11 4 15v4l3-2m10-6 3 4v4l-3-2M10 21v-3m4 3v-3"/>',
   'interceptor-rearm':'<path d="m12 2 8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5l8-3Z"/><path d="m9 12 2 2 4-4"/>',
+  save:'<path d="M4 3h13l4 4v14H4zM8 3v6h8V3M8 21v-8h9v8"/>',
+  load:'<path d="M3 19V5h7l2 3h9v11zM12 17v-6m-3 3 3-3 3 3"/>',
+  health:'<path d="M3 7l4-4 5 3 5-3 4 4v5l-9 9-9-9zM6 11h3l2-3 2 7 2-4h3"/>',
+  menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+  'rotate-left':'<path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/>',
+  'rotate-right':'<path d="M20 10a8 8 0 1 0-2 8m2-14v6h-6"/>',
+  home:'<path d="m3 11 9-8 9 8M5 10v11h14V10M10 21v-7h4v7"/>',
   cancel:'<path d="m5 5 14 14M19 5 5 19"/>'
  };
  const addHudIcon=(button,kind)=>{
@@ -153,6 +160,12 @@ export function installClassicHud(){
  action('rotate-left','Kamera links drehen','Kamera links drehen (Q)');
  action('rotate-right','Kamera rechts drehen','Kamera rechts drehen (E)');
  action('home','Kamera zur Basis','Ansicht zurücksetzen');
+ for(const button of tools.querySelectorAll('button')){
+  const key=button.dataset.action||button.id;
+  if(!hudPaths[key])continue;
+  button.textContent='';
+  addHudIcon(button,key);
+ }
  action('sound','Sound ein- oder ausschalten','Audio');
  action('simulation','Simulation pausieren oder starten','Pause (Leertaste)');
  // The original footer is hidden when this compact RTS HUD mounts. Move
@@ -207,5 +220,41 @@ export function installClassicHud(){
   panel.dispatchEvent(new CustomEvent('sandforge-tabchange',{detail:{tab:button.dataset.tab}}));
  }));
  panel.dataset.tab='buildings';
+ // The building cards scroll horizontally. Keep the controls next to the
+ // tabs so they remain reachable even when the last card is off screen.
+ const tabs=panel.querySelector('#sf-tabs');
+ const actions=panel.querySelector('#sf-actions');
+ const grid=()=>actions.querySelector('[data-sf-group="buildings"] .catalog-grid');
+ const arrows=[-1,1].map(direction=>{
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='sf-building-scroll';
+  button.textContent=direction<0?'‹':'›';
+  button.title=direction<0?'Vorherige Gebäude':'Weitere Gebäude';
+  button.setAttribute('aria-label',button.title);
+  button.addEventListener('click',()=>{
+   const list=grid();
+   if(!list)return;
+   const card=list.firstElementChild;
+   const step=card.getBoundingClientRect().width+parseFloat(getComputedStyle(list).columnGap);
+   list.scrollBy({left:direction*step,behavior:'instant'});
+  });
+  tabs.append(button);
+  return button;
+ });
+ const updateArrows=()=>{
+  const list=grid();
+  const active=panel.dataset.tab==='buildings'&&list&&list.scrollWidth>list.clientWidth+1;
+  for(const arrow of arrows)arrow.hidden=!active;
+  if(active){
+   arrows[0].disabled=list.scrollLeft<=1;
+   arrows[1].disabled=list.scrollLeft+list.clientWidth>=list.scrollWidth-1;
+  }
+ };
+ actions.addEventListener('scroll',updateArrows,true);
+ panel.addEventListener('sandforge-tabchange',updateArrows);
+ new ResizeObserver(updateArrows).observe(actions);
+ new MutationObserver(updateArrows).observe(panel,{attributes:true,attributeFilter:['data-tab']});
+ new MutationObserver(updateArrows).observe(actions,{childList:true});
  return panel;
 }

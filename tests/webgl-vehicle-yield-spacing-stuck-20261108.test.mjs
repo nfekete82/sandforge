@@ -74,6 +74,30 @@ test('tank behind stopped tank continues along route; spacing cannot freeze both
  assert.ok(g.units.includes(front)&&g.units.includes(rear));
 });
 
+test('tank spacing on the original v23 terrain respects the grade limit and allows a legal detour',()=>{
+ const g=new Simulation(2074,23);
+ const w=g.world;
+ assert.equal(w.groundVehicleSlopeSafe({x:1930,y:2000},.215,22),false);
+ assert.equal(w.groundVehicleSlopeSafe({x:2050,y:2000},.215,22),false);
+ g.units=[];g.bases=[];g.hadBuildings=[false,false];g.aiClock=1e8;
+ g.spawn(1,{x:w.size-180,y:w.size-190},'infantry');
+ const {x,y}=w.generated.sites[0];
+ const front=g.spawn(0,{x,y},'tank');
+ const rear=g.spawn(0,{x:x-120,y},'tank');
+ const target={x:x+520,y};
+ assert.ok(w.line(rear,target,[],12,.215));
+ g.stop([front.id]);
+ assert.equal(g.command([rear.id],{kind:'move',...target}),1);
+ for(let i=0;i<340;i++){
+  const before={x:rear.x,y:rear.y};
+  g.step(.05);
+  assert.ok(w.groundVehicleStepSafe(before,rear,.215,22));
+  assert.ok(w.walkable(rear,g.movingColliders().vehicle,12));
+ }
+ assert.ok(rear.x>x+180);
+ assert.ok(g.units.includes(front)&&g.units.includes(rear));
+});
+
 test('stalled tank reroutes toward a legal flank without adding live vehicles to A* obstacles',()=>{
  const g=fixture();
  const moving=g.spawn(0,{x:1000,y:1000},'tank');

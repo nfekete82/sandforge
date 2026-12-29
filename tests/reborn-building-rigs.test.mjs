@@ -4,7 +4,7 @@ import * as T from 'three';
 import {loadGeometryGLB} from '../scripts/animation/offline-building-export.mjs';
 
 test('buildings rigs: actual exported clips move their hardware while all foundations and pivot positions remain fixed',async()=>{
- const targets={RadarSpin:['RadarDish',12],BeaconPulse:['Beacon',.5],CaptureSweep:['CaptureSweep_Rotator',3],TurretTraverse:['TurretHead',.5]};
+ const targets={RadarSpin:['BastionRadarRotor',2],BeaconPulse:['Beacon',.5],CaptureSweep:['CaptureSweep_Rotator',3],TurretTraverse:['TurretHead',.5]};
  for(const kind of ['headquarters','factory','barracks','airfield','generator','turret','bastion'])for(const team of kind==='bastion'?[0,1,-1]:[0,1]){
   // Decode the actual shipped GLB; remove texture decoding only. This exercises
   // glTF round-trip bindings and AnimationMixer, rather than source clip arrays.

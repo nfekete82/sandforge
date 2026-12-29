@@ -238,15 +238,15 @@ function rasterPng(width,height,sample){
 function png(color,key){
  // New materials have real locally baked high-resolution albedo textures,
  // without fetching external files at runtime. All are deterministic.
- const detailed=['roof','roof_metal','roof_trim','roof_glass','camo'].includes(key);
- const size=detailed?512:48;
+ const detailed=['concrete','steel','roof','roof_metal','roof_trim','roof_glass','camo'].includes(key);
+ const size=key==='roof'?1024:detailed?512:48;
  let state=(color[0]*2161+color[1]*3191+color[2]*5779)>>>0;
  const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296};
  return rasterPng(size,size,(x,y,w,h)=>{
   const u=x/w,v=y/h,r=random(),fine=(r-.5)*7;
   if(key==='roof_metal'||key==='roof'){
    // Weathered charcoal standing-seam sheet metal, fine granular finish.
-   const rib=x%64,fold=rib<3?-21:rib<7?12:rib<10?-7:0;
+   const rib=x*512/size%64,fold=rib<3?-21:rib<7?12:rib<10?-7:0;
    const grime=8*Math.sin(v*22+u*8)*Math.sin(u*19-v*7);
    const shade=fold+grime+fine;
    return [...color.map(c=>c+shade),255];
@@ -337,14 +337,37 @@ function exportTeam(owner){
   gltf.textures.push({sampler:0,source:image});
   return idx;
  };
+ // Reuse two tileable finishes across the fixed walls and hardware.
+ // The existing sawtooth metal and glazing keep their own surface response.
+ const finishes=new Map();
+ function finish(key){
+  if(finishes.has(key))return finishes.get(key);
+  const relief=key==='roof'?roofNormalPng():rasterPng(256,256,(x,y)=>{
+   const u=x*Math.PI/128,v=y*Math.PI/128;
+   const a=4*Math.sin(29*u+6*v)+3*Math.sin(57*u-33*v);
+   const b=5*Math.cos(21*v-5*u)+2*Math.cos(49*v+18*u);
+   return [128+a,128+b,255,255];
+  });
+  const result={normal:appendTexture(relief)};
+  if(key!=='roof')result.orm=appendTexture(rasterPng(256,256,(x,y)=>{
+   const grain=5*Math.sin(Math.PI*(5*x+11*y)/128);
+   return [255,(key==='paint'?211:244)+grain,key==='paint'?142:0,255];
+  }));
+  finishes.set(key,result);
+  return result;
+ }
+ const roofMaps=new Map();
  for(const g of groups.values()){
   if(!names.has(g.name)){
    const mat=gltf.materials.length,color=pal[g.name];
    const factionSurface=g.name==='team',sawPbr=g.name.startsWith('roof');
    const glass=g.name==='roof_glass';
    const albedo=appendTexture(png(color,g.name));
-   const normal=sawPbr?appendTexture(roofNormalPng()):null;
-   const orm=sawPbr?appendTexture(roofOrmPng(g.name)):null;
+   const key=sawPbr?'roof':/concrete|stone|sand|camo|khaki/.test(g.name)?'stone':'paint';
+   const maps=finish(key),normal=maps.normal;
+   const coating=glass?'roof_glass':g.name==='roof_trim'?'roof_trim':'roof';
+   if(sawPbr&&!roofMaps.has(coating))roofMaps.set(coating,appendTexture(roofOrmPng(coating)));
+   const orm=sawPbr?roofMaps.get(coating):maps.orm;
    gltf.materials.push({
     name:'Sandforge_Factory_'+g.name,
     pbrMetallicRoughness:{
@@ -352,9 +375,9 @@ function exportTeam(owner){
      metallicFactor:glass?.05:sawPbr?.48:.07,
      roughnessFactor:glass?.65:sawPbr?.94:.83,
      ...(glass?{baseColorFactor:[1,1,1,.82]}:{}),
-     ...(orm!==null?{metallicRoughnessTexture:{index:orm}}:{})
+     metallicRoughnessTexture:{index:orm}
     },
-    ...(normal!==null?{normalTexture:{index:normal,scale:.48}}:{}),
+    normalTexture:{index:normal,scale:.48},
     ...(glass?{
      alphaMode:'BLEND',doubleSided:true,
      emissiveFactor:[.25,.17,.08]

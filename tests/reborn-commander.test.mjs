@@ -19,6 +19,7 @@ test('commander: remembered HQ remains a mission in captured territory until obs
  // Bastion-first expansion doctrine; all public Bastions are held.
  for(const sector of g.territories)sector.owner=1;
  g.memories[1].push({id:hq.id,kind:hq.kind,owner:0,x:hq.x,y:hq.y,hp:hq.hp,territory:hq.territory});
+ for(const t of g.territories)t.owner=1;
  const mission=chooseMission(g,s,hq);assert.equal(mission.kind,'structure');assert.equal(mission.objective,hq.id);
  g.time=60;hq.hp=0;assert.equal(chooseMission(g,s,hq),mission,'hidden live state must not erase memory');
  g.memories[1]=[];assert.notEqual(chooseMission(g,s,hq)?.objective,hq.id);
@@ -27,9 +28,20 @@ test('commander: genuine observed siege damage extends a persistent mission beyo
  const g=new Simulation(2027,4),s=newCampaign(),hq=g.bases.find(b=>b.owner===0);
  for(const sector of g.territories)sector.owner=1;
  const memory={id:hq.id,kind:hq.kind,owner:0,x:hq.x,y:hq.y,hp:hq.hp,territory:hq.territory};g.memories[1].push(memory);
+ for(const t of g.territories)t.owner=1;
  const mission=chooseMission(g,s,hq);
  g.time=90;memory.hp-=100;assert.equal(chooseMission(g,s,hq),mission);assert.equal(mission.progressAt,90);
  g.time=150;assert.equal(chooseMission(g,s,hq),mission);assert.equal(s.aborted,0);
+});
+test('commander: an unguarded neutral Bastion takes priority over an unrelated remembered HQ',()=>{
+ const g=new Simulation(9109,4),s=newCampaign(),hq=g.bases.find(b=>b.owner===0);
+ const home=g.bases.find(b=>b.owner===1);
+ g.territories[hq.territory].owner=1;
+ g.memories[1].push({id:hq.id,kind:hq.kind,owner:0,x:hq.x,y:hq.y,hp:hq.hp,territory:hq.territory});
+ const mission=chooseMission(g,s,home);
+ assert.equal(mission.kind,'capture');
+ assert.equal(g.territories[mission.sector].owner,-1);
+ assert.equal(mission.objective,null);
 });
 test('commander: independent scout assignments persist and avoid duplicate fog areas',()=>{
  const g=new Simulation(2026,5),s=newCampaign(),u=g.units.find(u=>u.owner===1),v={...u,id:999};

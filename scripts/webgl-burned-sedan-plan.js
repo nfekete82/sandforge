@@ -1,4 +1,4 @@
-/** Seeded cosmetic Sedan wreck placements for the four named desert maps.
+/** Seeded cosmetic Sedan wreck placements for the six named desert maps.
  * This planner NEVER touches Simulation, World.blocked, roads, terrain, or saves.
  * Every car stands entirely inside the playable boundary, out of the road
  * centerline and away from the HQ, Bastion and build clearings.
@@ -6,7 +6,8 @@
 export const BURNED_SEDAN_ART_VERSION='burned-sedan-3d-v1-20261120';
 export const BURNED_SEDAN_COUNTS=Object.freeze({
  'desert-strike':3,'broken-empire':4,
- 'burning-horizon':5,'last-stronghold':6
+ 'burning-horizon':5,'last-stronghold':6,
+ 'plateau-crossroads':3,'mesa-highlands':3
 });
 const sq=(x,y)=>x*x+y*y;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);

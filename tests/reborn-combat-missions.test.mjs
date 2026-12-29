@@ -6,7 +6,7 @@ function arena(){
  const g=new Simulation(2026,4);
  g.aiClock=-1e8;
  g.world.blocked.fill(0);g.world.opaque.fill(0);g.world.components.fill(0);
- g.units=[];g.memories=[[],[]];
+ g.hadBuildings=[false,false];g.units=[];g.memories=[[],[]];
  for(const t of g.territories)t.owner=-1;
  const hq=g.bases.find(b=>b.owner===0&&b.kind==='headquarters');
  const ownHQ=g.bases.find(b=>b.owner===1&&b.kind==='headquarters');

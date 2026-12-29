@@ -72,6 +72,8 @@ export function attachScoutRocketPods(entry){
  root.name='Scout_LightRocketPods';
  root.userData={visualOnly:true,nonPlayable:true,scoutRocketPods:true};
  const camouflage=scoutPodCamouflageTexture(entry.owner);
+ camouflage.userData.scoutPodOwned=true;
+ camouflage.userData.scoutPodKey='scout-pod-'+entry.owner;
  const casing=new THREE.MeshStandardMaterial({
   map:camouflage,color:'#ffffff',metalness:.22,roughness:.73
  });
@@ -136,7 +138,7 @@ export function detachScoutRocketPods(entry){
   geometries.add(o.geometry);
   for(const m of Array.isArray(o.material)?o.material:[o.material]){
    materials.add(m);
-   if(m.map)textures.add(m.map);
+   if(m.map?.userData?.scoutPodOwned)textures.add(m.map);
   }
  });
  // Only owned pod resources. NEVER release cached/shared helicopter GLB

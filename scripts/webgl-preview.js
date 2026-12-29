@@ -1,3 +1,4 @@
+import {UnitInstances} from './webgl-unit-instances.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -48,6 +49,7 @@ import {stoneMaterial,sharedStoneMaps,weatheredStoneGeometry,applyRockMineralVei
 import {CANYON_GEOLOGY,buildGeologicalMesaSurface} from '/webgl-authentic-canyon-geology.js';
 import {createPlayableMesaCliffs} from '/webgl-raised-mesa-cliffs.js';
 import {makeSmallRuinFragments,isSmallRuin} from '/webgl-ruin-fragments.js';
+import {createDetailedDesertRuinHouse} from '/webgl-detailed-desert-ruins.js';
 import {chooseRareScenicHouseIndex,createScenicDesertHouse} from '/webgl-scenic-desert-houses.js';
 import {createBurnedSedanWrecks} from '/webgl-burned-sedan-3d.js';
 
@@ -140,6 +142,7 @@ const world=game.world,terrain=world.generated,size=world.size,half=size/2;
 // looked like a low-poly sheet draped across the sand (jagged polygon edges).
 // Modern deserts tint their existing ground PBR instead; no extra ridge mesh.
 // Preserve legacy, snow and jungle terrain presentation unchanged.
+const cliffTint=new THREE.Color('#78604c');
 const nativeDesertRidgeShade=biome==='desert'&&world.mapVersion>=19&&
  terrain.battlefield?.generatorVersion>=3;
 // A URL label alone never defines the real generated map. Validate the
@@ -312,7 +315,7 @@ function updateSimulationBanner(){
  matchResultOverlay.render(game.status);
  battleDebrief.render(game.status);
  const reason=game.status!=='playing'?'':!running?
-  'SIMULATION PAUSIERT'+(pauseSource?' ('+pauseSource+')':'')+' · ▶ zum Fortsetzen':
+  'SIMULATION PAUSIERT'+(query.has('debug')&&pauseSource?' ('+pauseSource+')':'')+' · ▶ zum Fortsetzen':
   game.paused?'SIMULATION INTERN PAUSIERT':'';
  // The tactical menu already explains the pause. Do not show a second,
  // stale "Leertaste" banner behind its modal overlay.
@@ -519,6 +522,12 @@ function buildTerrain(){
    // never cover them with a second faceted brown surface.
    if(nativeDesertRidgeShade)
     vertexColor.multiplyScalar(desertRidgeGroundShade(slope,h));
+   if(nativeDesertRidgeShade&&desertRegion?.id==='desert-strike'&&terrain.battlefield?.generatorVersion>=10){
+    // Shade ONLY real steep slopes. The top and traversable ramps retain
+    // their original sand PBR albedo and heightfield continuity.
+    const cliffFace=smooth((slope-.19)/.30);
+    vertexColor.lerp(cliffTint,cliffFace*.75);
+   }
    colors[n]=vertexColor.r;colors[n+1]=vertexColor.g;colors[n+2]=vertexColor.b;
    // A 512px photographic sand tile stretched over 2.2km loses all
    // fine detail. Repeat it at a realistic RTS surface scale instead.
@@ -655,7 +664,10 @@ function instancedStone(){
   }
  }
  // Never allocate a zero-vertex rock mesh when modern maps have no mesas.
- if(terrain.battlefield&&terrain.mesas.length)addBattlefieldRocks(materials[0]);
+ // No stacked geological skin on Desert Strike: shade the actual ground.
+ if(terrain.battlefield&&terrain.mesas.length&&
+    !(biome==='desert'&&desertRegion?.id==='desert-strike'))
+  addBattlefieldRocks(materials[0]);
  for(const mesa of terrain.battlefield?[]:terrain.mesas)for(const col of mesa.columns){
   const x=col.base.reduce((n,p)=>n+p.x,0)/col.base.length;
   const z=col.base.reduce((n,p)=>n+p.y,0)/col.base.length;
@@ -922,9 +934,12 @@ async function addRuins(){
   anchor.position.copy(pos(ruin.x,ruin.y));
   anchor.rotation.y=ruin.rotation;
   const micro=spacious&&isSmallRuin(ruin);
-  if(i===rareHouse){
-   // Replace one existing large-ruin site with a rare abandoned whitewashed
-   // house. Same collision/seed/save, never an extra map obstacle.
+  if(spacious&&biome==='desert'&&!micro){
+   // Modern desert maps use varied, physically hollow and roof-damaged
+   // architecture rather than three copies of the same rectangular GLTF.
+   // The original ruin owns the same navigation and save footprint.
+   anchor.add(createDetailedDesertRuinHouse(ruin,seed,i));
+  }else if(i===rareHouse){
    anchor.add(createScenicDesertHouse(ruin,seed,i));
   }else if(micro){
    // Only 2–3 broken walls, 2–4 bits of debris, NO roof/whole building.
@@ -1188,7 +1203,7 @@ console.info('Sandforge terrain cliffs:',{
 boundaryCliffs=addBoundaryCliffs({scene,size,heightAt,seed,lowQuality:query.get('lite')==='1',softRim:spacious,hardVoid:spacious});
 const stones=instancedStone();
 // Authored 3D burned civilian cars with actual geometry and PBR weathering.
-// Only the four fixed desert maps; visual-only and never registered with
+// Only the fixed desert maps; visual-only and never registered with
 // simulation collision, unit selection, saves or route-finding.
 const burnedSedans=desertMap&&biome==='desert'
  ?createBurnedSedanWrecks({scene,world,terrain,seed,
@@ -1486,7 +1501,16 @@ function updateAttackWarning(){
  }
 }
 let lastFrame=performance.now(),frames=0,lastOutcome=game.status;
+// Snap in the light's view plane, independent of the RTS camera heading.
+// Small pans no longer sweep shadow texels across stationary units.
+const shadowStep=(sun.shadow.camera.right-sun.shadow.camera.left)/sun.shadow.mapSize.x;
+const lightDirection=sunlightOffset.clone().normalize();
+const lightRight=new THREE.Vector3().crossVectors(sun.up,lightDirection).normalize();
+const lightUp=new THREE.Vector3().crossVectors(lightDirection,lightRight);
+const shadowAxes=[lightRight,lightUp];
 const reusableShadowShift=new THREE.Vector3();
+// A/B switch keeps the original draw path available for performance audits.
+const unitInstances=query.get('instances')==='off'?null:new UnitInstances(scene);
 function animate(now){
  performanceWatch.begin(now);
  const frameMs=now-lastFrame;
@@ -1546,8 +1570,13 @@ function animate(now){
  stepCamera(dt);
  controls.update();
  // Keep the shadow-map volume centered on the active camera area.
- reusableShadowShift.copy(controls.target).sub(sun.target.position);
- sun.position.add(reusableShadowShift);sun.target.position.add(reusableShadowShift);
+ reusableShadowShift.copy(controls.target);
+ for(const axis of shadowAxes){
+  const offset=controls.target.dot(axis);
+  reusableShadowShift.addScaledVector(axis,Math.round(offset/shadowStep)*shadowStep-offset);
+ }
+ sun.target.position.copy(reusableShadowShift);
+ sun.position.copy(reusableShadowShift).add(sunlightOffset);
  atmosphere.update(visualDt);
  oases.update(now*.001);
  desertWater?.update(now*.001);
@@ -1559,7 +1588,8 @@ function animate(now){
  const beforeRender=performanceWatch.enabled?performance.now():0;
  decorationLOD.update(camera,stage.clientHeight,now);
  renderer.info.reset();
- visualPost.render(scene,camera);
+ if(unitInstances)unitInstances.render(renderer,scene,camera,battlefield.units,visualPost);
+ else visualPost.render(scene,camera);
  if(battlefield.buildPreview?.visible){
   // A second render pass guarantees the translucent construction silhouette
   // is always visible even behind rocks, soldiers, the black fog or buildings.
@@ -1622,6 +1652,7 @@ async function main(){
   // The 3D battlefield is live immediately; heavyweight PBR assets stream in.
   battlefield.sync(true);
   status.dataset.ready='true';
+  if(query.has('play')&&!query.has('debug'))status.hidden=true;
   setStatus((desertMap?desertMap.name+' · ':terrain.battlefield?(terrain.landscapeKind?document.title.split(' · ')[2]+' · ':'')+
   TERRAIN_LABELS[terrain.battlefield.profile]+' · Seed '+seed+' · ':'')+
   'WebGL2 aktiv · '+chunks+' Terrain-Chunks · '+stones+' Felsen · '+ruins+' 3D-Ruinen · 3D-Spielmechanik aktiv.');

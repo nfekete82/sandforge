@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {ensureSurfaceUV,ensureSurfaceNormals} from './webgl-field-finish.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -23,7 +25,25 @@ function frameStats(image,f){
  }
  return {solid,white,dark};
 }
-export function auditBuildingAssets(){
+function auditSpriteFrames(prefix,meta){
+  const body=png(fs.readFileSync(path.join(directory,meta.body.image))),stats=frameStats(body,{x:0,y:0,w:512,h:512});
+  assert.ok(stats.solid>3000,'body is not empty');assert.ok(stats.white/stats.solid<.01,'no white/untextured building');assert.ok(stats.dark/stats.solid<.45,'building is not crushed to black');
+  assert.deepEqual(meta.body.pivot,[256,382]);assert.equal(meta.bakedShadow,true);assert.ok(meta.body.solidBounds.y+meta.body.solidBounds.h<512,'no clipped foundation');
+  const layers={};
+  for(const key of ['activity','beacon','sweep','turret'])if(meta[key]){
+   const layer=meta[key],image=png(fs.readFileSync(path.join(directory,layer.image)));
+   assert.deepEqual(layer.pivot,[256-layer.originalBounds.x,382-layer.originalBounds.y]);
+   for(const frame of layer.frames)assert.ok(frameStats(image,frame).solid>0,'nonempty '+prefix+' '+key+' frame');
+   if(key!=='beacon')assert.equal(layer.frames.length,64);
+   if(key==='turret'){assert.equal(layer.muzzles.length,64);assert.ok(layer.muzzles.flat(2).every(Number.isFinite));}
+   layers[key]=layer.frames.length;
+  }
+  return {stats,layers};
+}
+
+// Retain the original offline exporter contract for the pre-2026-11
+// three-atlas family. The playable revisions use different layouts.
+export function auditLegacyBuildingAssets(){
  const report=[];
  for(const kind of kinds)for(const team of kind==='bastion'?[0,1,-1]:[0,1]){
   const prefix=kind+'-'+team,meta=JSON.parse(fs.readFileSync(path.join(directory,prefix+'.json'))),bytes=fs.readFileSync(path.join(directory,prefix+'.glb'));
@@ -63,18 +83,7 @@ export function auditBuildingAssets(){
    const expected=meta.clips.find(c=>c.name===clip.name);assert.ok(expected,'GLB and sprites have the same clips');
    for(const channel of clip.channels){assert.ok(g.nodes[channel.target.node],'animated pivot exists');const sampler=clip.samplers[channel.sampler],times=accessor(g,binary,sampler.input);assert.ok(times.every((t,i)=>i===0||t>times[i-1]));assert.ok(Math.abs(times.at(-1)-expected.duration)<1e-4);accessor(g,binary,sampler.output);}
   }
-  const body=png(fs.readFileSync(path.join(directory,meta.body.image))),stats=frameStats(body,{x:0,y:0,w:512,h:512});
-  assert.ok(stats.solid>3000,'body is not empty');assert.ok(stats.white/stats.solid<.01,'no white/untextured building');assert.ok(stats.dark/stats.solid<.45,'building is not crushed to black');
-  assert.deepEqual(meta.body.pivot,[256,382]);assert.equal(meta.bakedShadow,true);assert.ok(meta.body.solidBounds.y+meta.body.solidBounds.h<512,'no clipped foundation');
-  const layers={};
-  for(const key of ['activity','beacon','sweep','turret'])if(meta[key]){
-   const layer=meta[key],image=png(fs.readFileSync(path.join(directory,layer.image)));
-   assert.deepEqual(layer.pivot,[256-layer.originalBounds.x,382-layer.originalBounds.y]);
-   for(const frame of layer.frames)assert.ok(frameStats(image,frame).solid>0,'nonempty '+prefix+' '+key+' frame');
-   if(key!=='beacon')assert.equal(layer.frames.length,64);
-   if(key==='turret'){assert.equal(layer.muzzles.length,64);assert.ok(layer.muzzles.flat(2).every(Number.isFinite));}
-   layers[key]=layer.frames.length;
-  }
+  const {stats,layers}=auditSpriteFrames(prefix,meta);
   // Examine real embedded texture pixels, not merely JSON texture references.
   const albedo=images[g.textures[g.materials.find(m=>m.pbrMetallicRoughness?.baseColorTexture).pbrMetallicRoughness.baseColorTexture.index].source],colors=new Set();
   for(let i=0;i<albedo.pixels.length;i+=4*137){assert.equal(albedo.pixels[i+3],255);colors.add(albedo.pixels[i]+','+albedo.pixels[i+1]+','+albedo.pixels[i+2]);}
@@ -94,6 +103,118 @@ export function auditBuildingAssets(){
  }
  return report;
 }
+// Reviewed geometry signatures of the two-team originals and deterministic
+// generator revisions. Hash positions and indices independently of PNG
+// encoding. A different mesh, order or topology requires a reviewed update.
+const geometryContract={
+ headquarters:[43,12726,'44ff1bb61225dd4ea7eaf34c88f17e95196dccd0e9d613c3f0b7dfd5b591656a'],
+ barracks:[213,10862,'0d63b233208d0612540e5cc37aca598c372e89f16ae042e88f2997ba2a61acdf'],
+ airfield:[30,3732,'a15619bf8677ee5ff17ebdd78e1576308db3db2ba4f7f1cdb1b8c1a2a35be09a'],
+ bastion:[21,2622,'2f609e835a6b96537a532a9245dc176c091b942c722725fd38fee95518529298'],
+ factory:[17,1700,'455d74ac2152035b7e77df2263006b23c5cb4b187358bc1e91a8695fb02f46fb'],
+ generator:[14,1724,'dad7f621d08c25dc6a034894c4ee37aecf8c3b276dabe1b4083d8476efbd65c2'],
+ turret:[175,72334,'e1dd01ca0d7c4de0f0af079a94c01b34d8d716a8e173452bcfd7abf52794ff33']
+};
+export function auditGeometry(kind,g,binary){
+ const [parts,total,signature]=geometryContract[kind];
+ assert.equal(g.meshes.length,parts,kind);
+ const hash=createHash('sha256');
+ let triangles=0;
+ for(const mesh of g.meshes)for(const primitive of mesh.primitives){
+  const attributes=primitive.attributes;
+  for(const id of [attributes.POSITION,primitive.indices]){
+   if(id==null)continue;
+   const a=g.accessors[id],v=g.bufferViews[a.bufferView];
+   const start=(v.byteOffset??0)+(a.byteOffset??0);
+   const length=a.count*(a.type==='VEC3'?12:a.componentType===5123?2:4);
+   assert.ok(start+length<=binary.length);
+   hash.update(binary.subarray(start,start+length));
+  }
+  triangles+=g.accessors[primitive.indices??attributes.POSITION].count/3;
+ }
+ assert.equal(triangles,total,kind);
+ assert.equal(hash.digest('hex'),signature,kind+' topology and vertex positions');
+ return triangles;
+}
+
+export function auditBuildingAssets(){
+ const report=[];
+ for(const kind of kinds)for(const team of kind==='bastion'?[0,1,-1]:[0,1]){
+  const prefix=kind+'-'+team;
+  const meta=JSON.parse(fs.readFileSync(path.join(directory,prefix+'.json')));
+  const bytes=fs.readFileSync(path.join(directory,prefix+'.glb'));
+  assert.equal(bytes.toString('ascii',0,4),'glTF');
+  assert.equal(bytes.readUInt32LE(4),2);
+  assert.equal(bytes.readUInt32LE(8),bytes.length);
+  const length=bytes.readUInt32LE(12);
+  const g=JSON.parse(bytes.subarray(20,20+length)),binary=bytes.subarray(28+length);
+  assert.equal(g.buffers.length,1);
+  assert.ok(!g.buffers[0].uri&&binary.length>=g.buffers[0].byteLength);
+  const triangles=auditGeometry(kind,g,binary);
+  const images=g.images.map(image=>{
+   assert.ok(!image.uri);
+   const view=g.bufferViews[image.bufferView],offset=view.byteOffset??0;
+   assert.ok(offset+view.byteLength<=binary.length);
+   const data=binary.subarray(offset,offset+view.byteLength);
+   assert.equal(image.mimeType,'image/png',prefix);
+   assert.equal(data.toString('ascii',1,4),'PNG');
+   assert.ok(data.readUInt32BE(16)>0&&data.readUInt32BE(20)>0);
+   return data;
+  });
+  const imageFor=tex=>images[g.textures[tex.index].source];
+  const required={headquarters:16+team,barracks:8,factory:17,turret:13,airfield:0,generator:0,bastion:0};
+  let mapped=0;
+  for(const m of g.materials){
+   const p=m.pbrMetallicRoughness;
+   if(p?.baseColorTexture)assert.ok(imageFor(p.baseColorTexture));
+   if(m.normalTexture&&p?.metallicRoughnessTexture){
+    assert.ok(imageFor(m.normalTexture)&&imageFor(p.metallicRoughnessTexture));
+    mapped++;
+   }
+  }
+  assert.equal(mapped,required[kind],prefix+' baked normal and roughness pairs');
+  for(const mesh of g.meshes)for(const primitive of mesh.primitives){
+   const a=primitive.attributes;
+   const positions=accessor(g,binary,a.POSITION);
+   const uv=accessor(g,binary,a.TEXCOORD_0);
+   assert.equal(uv.length/2,positions.length/3);
+   const geometry=new THREE.BufferGeometry();
+   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+   ensureSurfaceUV(geometry);
+   const coords=geometry.attributes.uv;
+   for(const axis of ['getX','getY']){
+    let varies=false;
+    for(let i=1;i<coords.count;i++)if(coords[axis](i)!==coords[axis](0)){varies=true;break;}
+    assert.ok(varies,prefix+' UV variation '+mesh.name);
+   }
+   if(primitive.indices!==undefined)geometry.setIndex(accessor(g,binary,primitive.indices));
+   if(a.NORMAL!==undefined)geometry.setAttribute('normal',new THREE.Float32BufferAttribute(accessor(g,binary,a.NORMAL),3));
+   else assert.equal(kind,'headquarters','runtime computes missing HQ normals');
+   ensureSurfaceNormals(geometry);
+   {
+    const normals=geometry.attributes.normal.array;
+    assert.equal(normals.length,positions.length);
+    for(let i=0;i<normals.length;i+=3)
+     assert.ok(Math.abs(Math.hypot(normals[i],normals[i+1],normals[i+2])-1)<.015,prefix+' normal '+mesh.name+' '+i);
+   }
+   if(primitive.indices!==undefined)
+    assert.ok(accessor(g,binary,primitive.indices).every(i=>i<positions.length/3));
+  }
+  for(const clip of g.animations??[])for(const channel of clip.channels){
+   assert.ok(g.nodes[channel.target.node]);
+   const sampler=clip.samplers[channel.sampler];
+   const t=accessor(g,binary,sampler.input);
+   assert.ok(t.length>1&&t.every((v,i)=>!i||v>t[i-1]));
+   assert.ok(accessor(g,binary,sampler.output).length>=t.length);
+  }
+  const {stats,layers}=auditSpriteFrames(prefix,meta);
+  report.push({kind,team,bytes:bytes.length,parts:g.meshes.length,triangles,
+   embeddedMaps:images.length,opaqueBodyPixels:stats.solid,layers});
+ }
+ return report;
+}
+
 if(process.argv[1]===fileURLToPath(import.meta.url)){
  const models=auditBuildingAssets(),report={models,modelsValidated:models.length,result:'passed'};
  if(process.argv.includes('--report'))fs.writeFileSync(path.join(root,'docs/buildings-3d/pbr-validation.json'),JSON.stringify(report,null,2)+'\n');

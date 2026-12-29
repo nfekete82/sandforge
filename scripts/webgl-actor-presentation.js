@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {disposeSkinnedTrousers} from './webgl-human-skinned-trousers.js';
 import {disposeRocketLauncher} from '/webgl-rocket-infantry.js';
 import {restoreHumanStance,applyHumanStance} from '/webgl-human-stance.js';
 import {updateEngineerTools} from '/webgl-engineer-tools.js';
@@ -205,7 +206,10 @@ export class SandforgeActorPresentation {
  removeRemnant(r){
   if(!r)return;
   this.scene.remove(r.mesh);
-  if(!r.wasFallback)disposeRocketLauncher(r.model);
+  if(!r.wasFallback){
+   disposeRocketLauncher(r.model);
+   disposeSkinnedTrousers(r.model);
+  }
   const geometries=new Set(),materials=new Set();
   r.model?.traverse(node=>{
    if(!node.isMesh)return;
@@ -320,7 +324,7 @@ export class SandforgeActorPresentation {
    state.flash.visible=visible&&state.shotPulse>0;
    if(state.flash.visible){
     const strength=clamp(state.shotPulse/.23,0,1);
-    state.flash.material.opacity=.94*Math.min(1,strength*3.1);
+    state.flash.material.opacity=.96*strength*strength;
     const scale=pulseSize(entity.kind)*(.5+(1-strength)*.7);
     state.flash.scale.set(scale,scale,1);
    }
@@ -328,7 +332,7 @@ export class SandforgeActorPresentation {
   if(state.turretFlashes){
    const angle=Number.isFinite(entity.turretAngle)?entity.turretAngle:0;
    const muzzles=entry.motion?.muzzles;
-   if(muzzles?.every(Boolean))entry.node.updateWorldMatrix(true,true);
+   if(!state.turretPulses.some(p=>p>0)&&!state.turretFlashes.some(f=>f.visible))return;
    for(let barrel=0;barrel<2;barrel++){
     const sprite=state.turretFlashes[barrel];
     state.turretPulses[barrel]=Math.max(0,state.turretPulses[barrel]-dt);
@@ -370,7 +374,9 @@ export class SandforgeActorPresentation {
    if(retrigger)state.lastClipTrigger=state.shotTrigger;
    if(visible&&active&&dt>0){
     const action=desired?clips.mixer.existingAction(desired):null;
+    // Keep both rotor tracks phase-locked as collective increases.
     if(action)action.setEffectiveTimeScale(
+     entity.kind==='scout'?1+.26*clamp(entity.flightHeight??1,0,1):
      ['rover','tank','artillery'].includes(entity.kind)&&!moving&&desired===clips.idle
       ?0:entry.productionMotion&&moving
        // Foot units use the same walk animation cadence as normal play.
@@ -408,10 +414,30 @@ export class SandforgeActorPresentation {
   const bob=moving&&!animated&&infantry.has(entity.kind)?
    Math.sin((entity.walkDistance??state.motionDistance)*.18)*1.4:0;
   state.hurtTime=Math.max(0,(state.hurtTime??0)-(active?dt:0));
-  const recoil=shooting?Math.sin((1-clamp(state.shotPulse/.23,0,1))*Math.PI)*2.4:0;
+  const remaining=clamp(state.shotPulse/.23,0,1);
+  // A fast impulse followed by a longer spring return. The rigid gun
+  // retracts along its own bearing even as the hull turns independently.
+  const recoil=shooting?remaining*remaining*Math.min(1,(1-remaining)*7)*3.1:0;
+  if(entity.kind==='tank'&&entry.tankRig?.gun){
+   const {gun,restPosition}=entry.tankRig;
+   // Main rounds are missiles. An independent roof MG shot must never
+   // kick the cannon back or restart its recovery.
+   const t=clamp((this.game.time-(entry.mainLaunchAt??-Infinity))/.28,0,1);
+   const kick=3.3*Math.min(1,t*5)*(1-t)**2;
+   gun.position.copy(restPosition);
+   gun.translateZ(-kick/Math.max(.001,body.scale.z));
+  }
+  if(active&&dt>0&&['tank','rover','artillery','scout'].includes(entity.kind)){
+   const drive=moving?1:0;
+   state.drive=(state.drive??0)+(drive-(state.drive??0))*(1-Math.exp(-dt*9));
+   state.travelPhase=((state.travelPhase??0)+dt*state.drive*9)%6.283185307;
+   state.suspension=entity.kind==='scout'?
+    Math.sin(this.game.time*2.2+entity.id)*1.65*(entity.flightHeight??1):
+    Math.sin(state.travelPhase)*state.drive*.45;
+  }
   const stagger=state.hurtTime>0?Math.sin((1-state.hurtTime/.25)*Math.PI)*1.7:0;
-  body.position.y=base+bob;
-  if(!air.has(entity.kind))body.position.z=entry.visualBaseZ+recoil-stagger;
+  body.position.y=base+bob+(state.suspension??0);
+  if(!air.has(entity.kind))body.position.z=entry.visualBaseZ+(entity.kind==='tank'?0:recoil)-stagger;
  }
  refreshStats(){
   this.stats.visibleBars=0;this.stats.walking=0;this.stats.shooting=0;

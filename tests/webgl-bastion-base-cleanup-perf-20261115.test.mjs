@@ -54,17 +54,21 @@ test('front rectangular bar, camo shield and hazard stripes are removed but circ
  for(const mat of originalMaterials)assert.equal(mat.color.getHex(),0xffffff);
 });
 
-test('all three November 11 Bastions have exactly the removable authored front components',()=>{
+test('the three radar platforms use the new static batches without the old shield',()=>{
  const path='src/assets/reborn/buildings-3d/';
  for(const owner of [-1,0,1]){
   const f=readFileSync(path+'bastion-'+owner+'.glb');
   assert.equal(f.toString('ascii',0,4),'glTF');
   const scene=JSON.parse(f.toString('utf8',20,20+f.readUInt32LE(12)));
   const names=new Set(scene.nodes.map(n=>n.name));
-  for(const part of ['AtlasUpgrade_bastion_camo','AtlasUpgrade_bastion_hazard',
-   'AtlasUpgrade_bastion_steel','AtlasUpgrade_bastion_identity_badge',
-   'AtlasUpgrade_bastion_sand','RadarDish','CaptureSweep_Rotator'])
-   assert.ok(names.has(part),'missing '+part+' in owner '+owner);
+  assert.equal(scene.asset.generator,'sandforge-bastion-radar-v3-tall-platform');
+  for(const part of ['BastionRoot','BastionRadarRotor','BastionStatic_camo',
+   'BastionStatic_metal','BastionStatic_sandstone','BastionStatic_beacon','BastionRadar_metal'])
+   assert.ok(names.has(part),part);
+  assert.equal(scene.meshes.length,21);
+  assert.ok([...names].every(name=>!name.startsWith('AtlasUpgrade_')));
+  assert.equal(scene.nodes[1].name,'BastionRadarRotor');
+  assert.equal(scene.animations[0].channels[0].target.node,1);
   assert.ok(scene.animations.some(a=>a.name==='RadarSpin'));
  }
 });

@@ -17,13 +17,13 @@ test('desert blasts stage a brief flash, drifting smoke and grounded ejected gri
   "if(mode==='flash')",
   "this.flash=makePool(scene,'flash'",
   'this.particle(this.flash,x,z,impactGround+',
-  "if(pool.mode==='debris')p.vy-=230*dt",
+  "if(pool.mode==='debris'){\n     p.y-=115*dt*dt;p.vy-=230*dt",
   "if(pool.mode==='smoke'||pool.mode==='rocketSmoke')",
   "if(mode==='scorch')",
   "this.shocks.push({x,z,y:impactGround+3"
  ])assert.ok(vfx.includes(feature),'missing staged desert VFX '+feature);
  assert.match(vfx,/this\.pools=\[this\.smoke,this\.rocketSmoke,this\.flash,this\.flames,this\.dust,this\.trailDust,this\.sparks,this\.debris\]/);
- assert.match(vfx,/for\(const pool of this\.pools\)/);
+ assert.match(vfx,/for\(const pool of this\.pools\)\{/);
  assert.match(vfx,/dummy\.position\.set\(shock\.x-this\.world\.size\*\.5,shock\.y,/);
  assert.doesNotMatch(vfx,/this\.heightAt\(shock\.x,shock\.z\)/,
   'ground height is cached at detonation, not sampled on every frame');

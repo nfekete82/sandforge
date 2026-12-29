@@ -12,6 +12,7 @@ import {newCampaignReport,observeCampaignReport,finishCampaignReport,readCampaig
 import { Soundscape } from './audio.js';
 import { BUILDINGS, UNITS, unitKinds, buildingSpec, unitSpec, MAX_GENERATORS_PER_FACTION, type UnitKind, type BuildingKind } from './catalog.js';
 import { icon } from './icons.js';
+import {classicBuildingKinds} from './building-presentation.js';
 import {transportCapacity} from './transports.js';
 
 const elements=new Map<string,HTMLElement>();
@@ -151,12 +152,52 @@ function productionBase():Base|undefined{
  if(selected)return produces(selected)?selected:undefined;
  return game.bases.find(b=>b.owner===0&&b.hp>0&&b.buildRemaining<=0&&b.queue.length>0&&produces(b))??game.bases.find(b=>b.owner===0&&b.kind==='headquarters'&&b.hp>0&&b.buildRemaining<=0)??game.bases.find(b=>b.owner===0&&b.hp>0&&b.buildRemaining<=0&&produces(b));
 }
-function tab(next:string):void{catalogTab=next;for(const name of ['units','territories']){el('catalog-'+name).hidden=name!==next;el('tab-'+name).setAttribute('aria-pressed',String(name===next));}setText('catalog-detail',next==='territories'?'Sektor wählen, um die Kamera zu seiner Bastion zu bewegen.':'Pioniere errichten Produktionsgebäude. Fertige Gebäude schalten ihre Einheiten frei.');refresh();}
+const catalogTabs=['units','buildings','territories'];
+function tab(next:string):void{
+ catalogTab=next;
+ for(const name of catalogTabs){
+  el('catalog-'+name).hidden=name!==next;
+  el('tab-'+name).setAttribute('aria-pressed',String(name===next));
+ }
+ el('build-menu').hidden=next!=='buildings';
+ el('close-build-menu').hidden=next!=='buildings';
+ document.querySelector<HTMLElement>('.catalog-scroll')!.scrollTop=0;
+ setText('catalog-detail',next==='territories'?'Sektor wählen, um die Kamera zu seiner Bastion zu bewegen.':
+  next==='buildings'?'Gebäude wählen und den Bauplatz auf der Karte anklicken.':
+  'Pioniere errichten Produktionsgebäude. Fertige Gebäude schalten ihre Einheiten frei.');
+ refresh();
+}
 function train(kind:UnitKind,contextOnly=false,requestedProducer?:Base):void{
  const selected=contextBase(),producer=requestedProducer??(contextOnly?selected:selected&&UNITS[kind].producers.includes(selected.kind)&&selected.buildRemaining<=0&&selected.queue.length<8?selected:game.producer(0,kind));
  if(producer&&game.recruit(producer.id,kind)){audio.command();refresh();}else notify(producer?'Produktion derzeit nicht möglich.':`${UNITS[kind].producers.map(k=>BUILDINGS[k].name).join(' oder ')} erforderlich.`);
 }
+function beginPlacement(button:HTMLButtonElement,kind:BuildingKind):void{
+ if(button.hidden||button.disabled)return;
+ if(!game.units.some(u=>renderer.selected.has(u.id)&&u.kind==='engineer'&&u.hp>0&&!u.carrier)){
+  const worker=game.units.find(u=>u.owner===0&&u.kind==='engineer'&&u.hp>0&&!u.carrier);
+  if(!worker){notify('Kein Pionier verfügbar. Bilde einen Pionier aus.');return;}
+  renderer.selected=new Set([worker.id]);renderer.selectedBase=null;
+ }
+ renderer.placementFacing=0;
+ renderer.placement=kind;
+ renderer.commandMode=null;renderer.attackMode=false;
+ renderer.canvas.classList.remove('attack');renderer.canvas.classList.add('building');
+ tab('units');
+}
 function prepareCatalog():void{
+ for(const kind of classicBuildingKinds){
+  const spec=BUILDINGS[kind],button=document.createElement('button');
+  button.className='catalog-card';
+  button.dataset.build=kind;
+  button.setAttribute('aria-label',spec.name+' · '+spec.cost+' Credits');
+  button.innerHTML=`<img src="${renderer.icon('building',kind)}" alt=""/>
+   <span class="card-meta"><span class="card-name"></span><span class="card-cost">${spec.cost}</span></span>`;
+  button.querySelector('.card-name')!.textContent=spec.name;
+  button.onpointerenter=()=>setText('catalog-detail',spec.description);
+  button.onclick=()=>beginPlacement(button,kind);
+  el('build-menu').append(button);
+ }
+
  for(const building of ['headquarters','barracks','factory','airfield'] as const){
   const category=document.createElement('section');category.dataset.productionBuilding=building;
   const heading=document.createElement('h2');heading.textContent=(building==='headquarters'?'Hauptquartier':BUILDINGS[building].name).toLocaleUpperCase('de-DE');category.append(heading);
@@ -211,7 +252,7 @@ function refreshMeasured():void{
  el('unit-commands').hidden=selected.length===0;el('attack').setAttribute('aria-pressed',String(renderer.attackMode));el('overlay').setAttribute('aria-pressed',String(renderer.overlay));
  const medics=selected.some(u=>u.kind==='medic'),workers=selected.some(u=>u.kind==='engineer');
  el('support-commands').hidden=!selected.length;el('heal-mode').hidden=!medics;el('repair-mode').hidden=!workers;el('build-mode').hidden=!workers;
- if(!workers){renderer.placement=null;el('build-menu').hidden=true;renderer.canvas.classList.remove('building');}
+ if(!workers){renderer.placement=null;renderer.canvas.classList.remove('building');}
  el<HTMLButtonElement>('rotate-building').hidden=!renderer.placement;
  el('load-mode').hidden=!selected.some(u=>transportCapacity(u.kind)>0);el('unload-mode').hidden=!selected.some(u=>transportCapacity(u.kind)>0);el<HTMLButtonElement>('unload-mode').disabled=!selected.some(u=>transportCapacity(u.kind)>0&&u.transport?.cargo.length);
  if(selected.length===1&&first&&transportCapacity(first.kind)>0)detail=`${first.transport?.cargo.length??0} / ${transportCapacity(first.kind)} Passagiere · ${spec!.description}`;
@@ -268,7 +309,7 @@ function refreshMeasured():void{
   }
   if(renderer.placement)detail=`${BUILDINGS[renderer.placement].name}: ${renderer.placementFacing===1?'Gespiegelt':'Standardausrichtung'}. R / ↔ dreht · Linksklick baut sofort · Shift + Linksklick hängt Bauaufträge an · Esc bricht ab.`;
  setText('selection-detail',detail);
- setText('hint',renderer.placement?'R: DREHEN · SHIFT + KLICK: BAUEN ANHÄNGEN · ESC: ABBRECHEN':game.needsHeadquarters(0)?'Errichte ein Hauptquartier':renderer.attackMode?'ANGRIFFSBEWEGUNG: LINKSKLICK AUF DAS ZIEL':'ZIEHEN: AUSWAHL · RECHTSKLICK: BEWEGEN · SHIFT: BEFEHLSKETTE');
+ setText('hint',renderer.placement?'R: GEBÄUDE DREHEN · SHIFT + KLICK: BAUEN ANHÄNGEN · ESC: ABBRECHEN':game.needsHeadquarters(0)?'Errichte ein Hauptquartier':renderer.attackMode?'ANGRIFFSBEWEGUNG: LINKSKLICK AUF DAS ZIEL':'ZIEHEN: AUSWAHL · RECHTSKLICK: BEWEGEN · SHIFT: BEFEHLSKETTE');
  if(production){
   const building=production.buildRemaining>0,duration=production.queue[0]??5,ratio=building?1-production.buildRemaining/buildingSpec(production).buildTime:production.production/duration;
   el('production-fill').style.width=`${ratio*100}%`;setText('production-time',building?`BAU ${Math.ceil(production.buildRemaining).toString().padStart(2,'0')} S`:production.queue.length?`00:${Math.ceil(duration-production.production).toString().padStart(2,'0')}`:'00:00');
@@ -353,16 +394,15 @@ el('heal-mode').onclick=()=>{renderer.commandMode='heal';renderer.attackMode=fal
 el('load-mode').onclick=()=>{renderer.commandMode='load';renderer.attackMode=false;notify('Eigene Infanterie mit Linksklick als Abholgruppe wählen.');};
 el('unload-mode').onclick=()=>{renderer.commandMode='unload';renderer.attackMode=false;notify('Linksklick auf den gewünschten Ausladeort.');};
 el('repair-mode').onclick=()=>{renderer.commandMode='repair';renderer.attackMode=false;renderer.canvas.classList.remove('attack');notify('Eigenes beschädigtes Gebäude oder Baustelle mit Linksklick wählen.');};
-el('close-build-menu').onclick=()=>{el('build-menu').hidden=true;};
-el('build-mode').onclick=()=>{el('build-menu').hidden=!el('build-menu').hidden;};
-for(const button of document.querySelectorAll<HTMLButtonElement>('[data-build]'))button.onclick=()=>{if(button.hidden||button.disabled)return;renderer.placementFacing=0;renderer.placement=button.dataset.build as BuildingKind;renderer.commandMode=null;renderer.attackMode=false;renderer.canvas.classList.remove('attack');renderer.canvas.classList.add('building');el('build-menu').hidden=true;refresh();};
+el('close-build-menu').onclick=()=>tab('units');
+el('build-mode').onclick=()=>tab(catalogTab==='buildings'?'units':'buildings');
 el('rotate-building').onclick=()=>{if(!renderer.placement)return;renderer.placementFacing=renderer.placementFacing===0?1:0;audio.select();refresh();};
 el('stop').onclick=()=>{input.stop();refresh();};el('attack').onclick=()=>{renderer.attackMode=!renderer.attackMode;renderer.canvas.classList.toggle('attack',renderer.attackMode);refresh();};
 el('move-mode').onclick=()=>{if(renderer.selected.size){renderer.attackMode=false;renderer.commandMode='move';renderer.canvas.classList.remove('attack');notify('Linksklick auf das Bewegungsziel.');}else notify('Zuerst eine Einheit auswählen.');};
 el('rally-mode').onclick=()=>{const b=contextBase();if(b){renderer.selected.clear();renderer.selectedBase=b.id;notify('Rechtsklick auf den neuen Sammelpunkt.');refresh();}};
 el('recruit').onclick=()=>{const b=productionBase(),kind=b?unitKinds.find(k=>UNITS[k].producers.includes(b.kind)):undefined;if(kind)train(kind,false,b);};el('cancel').onclick=()=>{const b=productionBase();if(b){if(b.buildRemaining>0){game.cancelConstruction(b.id);renderer.selectedBase=null;}else game.cancel(b.id);refresh();}};
 el('cancel-action').onclick=()=>{if(renderer.placement||renderer.commandMode){renderer.placement=null;renderer.commandMode=null;renderer.canvas.classList.remove('building');}else{const b=contextBase();if(b&&b.buildRemaining>0){game.cancelConstruction(b.id);renderer.selectedBase=null;}else{renderer.selected.clear();renderer.selectedBase=null;renderer.attackMode=false;}}refresh();};
-for(const name of ['units','territories'])el('tab-'+name).onclick=()=>tab(name);
+for(const name of catalogTabs)el('tab-'+name).onclick=()=>tab(name);
 try{renderer.units.particles.enabled=localStorage.getItem('atlas-reborn-particles')!=='false';}catch{/* Optional local setting. */}
 el<HTMLInputElement>('particles-enabled').checked=renderer.units.particles.enabled;
 el('particles-enabled').onchange=()=>{renderer.units.particles.enabled=el<HTMLInputElement>('particles-enabled').checked;renderer.units.particles.clear();try{localStorage.setItem('atlas-reborn-particles',String(renderer.units.particles.enabled));}catch{/* Optional. */}};

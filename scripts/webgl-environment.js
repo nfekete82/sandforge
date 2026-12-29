@@ -1,3 +1,4 @@
+import {batchRigidParts} from './webgl-field-finish.js';
 import * as THREE from 'three';
 import {stoneMaterial,weatheredStoneGeometry} from './webgl-rock-materials.js';
 import {DESERT_SCENIC_STYLE as desertStyle} from './webgl-desert-style.js';
@@ -119,9 +120,10 @@ export class DesertArtPass {
  }
  update(time,storm=0){
   const gain=.013+Math.max(0,Math.min(1,storm))*.043;
+  const gust=gain*(.75+.25*Math.sin(time*.49));
   for(const p of this.windPalms){
-   p.group.rotation.x=p.baseX+Math.sin(time*.85+p.phase)*gain;
-   p.group.rotation.z=p.baseZ+Math.cos(time*.64+p.phase*1.73)*gain*.75;
+   p.group.rotation.x=p.baseX+(Math.sin(time*.85+p.phase)+.32*Math.sin(time*1.9+p.phase))*gust;
+   p.group.rotation.z=p.baseZ+Math.cos(time*.64+p.phase*1.73)*gust*.75;
   }
  }
  makeCraterTexture(){
@@ -280,6 +282,7 @@ export class DesertArtPass {
    .slice(0,spacious?(this.lowQuality?2:6):(this.lowQuality?6:28));
   // Border groves also render on seeds with no walkable interior palms.
   const gltf=await this.loader.loadAsync('/src/assets/reborn/props-3d/palm-tree.glb');
+  batchRigidParts(gltf,true);
   for(const d of palms){
    const palm=this.normalize(gltf.scene.clone(true),d.radius*3);
    const group=new THREE.Group();group.position.copy(this.pos(d.x,d.y));
@@ -372,7 +375,7 @@ export class DesertArtPass {
   const results=await Promise.allSettled(sources.map(kind=>
    this.loader.loadAsync('/src/assets/reborn/props-3d/'+kind+'.glb')));
   const available=sources.flatMap((kind,i)=>results[i].status==='fulfilled'?
-    [{kind,scene:results[i].value.scene}]:[]);
+    [{kind,scene:batchRigidParts(results[i].value,true).scene}]:[]);
   if(!available.length)return 0;
   let count=0,state=((this.world.seed??0)^0x9d3b3a81)>>>0;
   const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;

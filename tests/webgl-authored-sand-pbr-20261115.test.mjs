@@ -42,6 +42,7 @@ test('3D desert only: same scene material, normal/surface detail, and unmodified
  assert.match(preview,/if\(biome==='desert'&&terrain\.battlefield\)\{\s*installDesertRegionalPBR\(material,renderer,desertRegion\?\.id\)/);
  const regional=readFileSync('scripts/webgl-desert-ground-pbr.js','utf8');
  assert.match(regional,/if\(!region\?\.ground\)\{\s*return installDesertSandPBR\(material,renderer\)/);
+ assert.match(regional,/\[region\.ground\.base,region\.ground\.normal,region\.ground\.rough\]/);
  assert.match(preview,/vertexColor\.lerp\(new THREE\.Color\(desertStyle\.authoredSandVertex\),desertStyle\.authoredSandVertexBlend\)/);
  assert.match(preview,/const mesh=new THREE\.Mesh\(geometry,material\)/);
  assert.match(preview,/mesh\.receiveShadow=true;mesh\.userData\.terrain=true/);

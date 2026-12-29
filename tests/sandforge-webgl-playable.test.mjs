@@ -2,11 +2,17 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {Simulation} from '../dist/src/reborn/simulation.js';
-import {BUILDINGS,unitKinds} from '../dist/src/reborn/catalog.js';
+import {BUILDINGS,unitKinds,UNITS} from '../dist/src/reborn/catalog.js';
 import {SandforgeConstructionRecovery} from '../dist/webgl-construction-recovery.js';
 import {createStrategicBuilding,isStrategicBuilding,STRATEGIC_BUILDING_KINDS} from '../scripts/webgl-strategic-buildings.js';
 import {createRocketInfantry} from '../scripts/webgl-rocket-infantry.js';
 import {createReconDrone} from '../scripts/webgl-recon-drone.js';
+
+test('the retired supply truck has no producer or game asset',()=>{
+ assert.deepEqual(UNITS.supply.producers,[]);
+ for(const team of [0,1])assert.equal(existsSync('dist/src/assets/reborn/prototype/supply-'+team+'.glb'),false);
+ assert.doesNotMatch(readFileSync('scripts/webgl-portraits.js','utf8'),/createSupplyTruck/);
+});
 
 test('Canyon v15-v18: 3D campaign saves remain reloadable without changing simulation',()=>{
  for(const version of [15,16,17,18]){

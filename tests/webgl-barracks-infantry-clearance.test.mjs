@@ -33,7 +33,7 @@ test('visual infantry resizing never changes authoritative gameplay dimensions',
  const source=readFileSync('scripts/webgl-battlefield.js','utf8');
  assert.match(source,/model\.scale\.multiplyScalar\(scale\)/);
  assert.match(source,/visualUnitScale\(entry\.kind\)/);
- assert.match(source,/entry\.node\.position\.copy\(this\.pos\(x,z,\s*visualGround/);
+ assert.match(source,/entry\.node\.position\.copy\(this\.pos\(x,z,\s*visualGround\+unitRenderAltitude/);
 });
 
 test('infantry HP bar and muzzle flash follow the corrected proportions',()=>{

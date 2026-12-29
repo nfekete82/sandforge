@@ -23,7 +23,9 @@ test('Humvee recon carrier is faster than ordinary units, armed and restricted t
  assert.equal(transportCapacity('rover'),4);
  assert.equal(transportCapacity('scout'),10);
  assert.equal(transportCapacity('tank'),0);
- assert.ok(UNITS.scout.speed>UNITS.rover.speed);
+ assert.equal(UNITS.rover.speed,235);
+ assert.equal(UNITS.scout.speed,280);
+ assert.ok(UNITS.rover.speed<UNITS.scout.speed);
  assert.ok(UNITS.rover.speed>UNITS.tank.speed);
  assert.ok(UNITS.rover.speed>UNITS.infantry.speed);
  assert.ok(UNITS.rover.range>=200);

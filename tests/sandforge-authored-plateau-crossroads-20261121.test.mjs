@@ -66,7 +66,7 @@ test('authored Plateau Crossroads: prominent cliff, sparse tire marks and no ext
   biome:'desert',mapId:map.id,seed:map.seed,bastions:world.generated.sites,lowQuality:true,showOutcrops:false
  });
  const cliff=meshes.find(m=>m.userData?.erodedRidge);
- const road=meshes.find(m=>m.userData?.unconnectedTrackRemnants);
+ const road=meshes.find(m=>m.userData?.unconnectedTrackRemnants&&m.userData.roadNetwork===false&&m.userData.noBastionGuidance);
  assert.ok(cliff?.geometry?.attributes?.position?.count>1000,'large plateau cliff is missing');
  assert.ok(road?.geometry?.attributes?.position?.count>1000,'visible tire marks missing');
  assert.equal(road.userData.noBastionGuidance,true);

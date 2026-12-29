@@ -72,16 +72,16 @@ test('3D construction: shared height planes reveal the structure from the ground
    building.buildRemaining=(1-fraction)*20;
    b.sync(true,.06,false,1);
    const e=b.bases.get(building.id),c=e?.construction;
-   const stage=c?.stages.get('building');
-   if(!stage||stage.root!==e.detail)throw Error('Missing authored construction stage');
-   let meshCount=0,clipped=true;
-   stage.root.traverse(mesh=>{
-    if(!mesh.isMesh||!mesh.visible)return;
-    meshCount++;
-    clipped&&=[mesh.material].flat().every(m=>m.clippingPlanes?.[0]===stage.plane&&m.clipShadows);
-   });
-   return {height:(stage.plane.constant-stage.bottom)/(stage.top-stage.bottom),
-    downward:stage.plane.normal.y===-1,clipped:meshCount>0&&clipped,
+   if(!c||c.stages.get('building')?.root!==e.detail)throw Error('Missing staged 3D construction');
+   const stage=c.stages.get('building'),plane=stage.plane,materials=[];
+   stage.root.traverseVisible(o=>{if(o.isMesh)materials.push(...[o.material].flat())});
+   let posts=0,visible=0;
+   e.yard.traverse(o=>{if(o.isMesh&&/post|wire|barb|crat|barrel/i.test(o.name)){
+    posts++;if(o.visible)visible++;
+   }});
+   return {progress:fraction,posts,visible,normal:plane.normal.toArray(),
+    fraction:(plane.constant-stage.bottom)/(stage.top-stage.bottom),
+    clipped:materials.length>0&&materials.every(m=>m.clippingPlanes?.[0]===plane&&m.clipShadows),
     label:c.lastLabel,labelWidth:c.label.scale.x,labelHeight:c.label.scale.y,
     labelOpacity:c.label.material.opacity,
     clearance:c.label.position.y-(e.modelHeight?
@@ -107,10 +107,15 @@ test('3D construction: shared height planes reveal the structure from the ground
  expect(early.labelOpacity).toBeLessThanOrEqual(.9);
  for(const phase of [early,middle,late])
   expect(phase.clearance).toBeGreaterThanOrEqual(44);
- for(const phase of stages.phases)expect(phase.downward&&phase.clipped).toBe(true);
- expect(early.height).toBeCloseTo(.02/.87,5);
- expect(middle.height).toBeCloseTo(.32/.87,5);
- expect(late.height).toBeCloseTo(.72/.87,5);
+ for(const stage of stages.phases){
+  expect(stage.normal).toEqual([0,-1,0]);
+  expect(stage.fraction).toBeCloseTo((stage.progress-.10)/.87,5);
+  expect(stage.clipped).toBe(true);
+  expect(stage.posts).toBeGreaterThan(0);
+ }
+ expect(early.visible).toBe(0);
+ expect(middle.visible).toBe(0);
+ expect(late.visible).toBe(late.posts);
  expect(stages.phases.map(p=>p.label)).toEqual([2,8,16]);
  expect(stages.clippingRestored).toBe(true);
  expect(stages.completed).toBe(true);
@@ -132,7 +137,7 @@ test('3D audio and HUD: clicks enabled by user gesture, complete unit text, zoom
  expect(before.minZoom).toBeCloseTo(.46,2);
  expect(before.vision).toBeCloseTo(1.30,2);
  expect(before.audioEnabled).toBe(true);
- await expect(page.locator('[data-unit="infantry"]')).toHaveCount(0);
+ await expect(page.locator('[data-unit="infantry"],[data-unit="artillery"]')).toHaveCount(0);
  const hq=await buildWebGLFacility(page,'headquarters');
  await completeWebGLFacility(page,hq);
  const barracks=await buildWebGLFacility(page,'barracks');
@@ -141,12 +146,14 @@ test('3D audio and HUD: clicks enabled by user gesture, complete unit text, zoom
  await completeWebGLFacility(page,factory);
  await page.locator('#sf-tabs [data-tab="infantry"]').click();
  const soldier=page.locator('[data-unit="infantry"] .card-name');
+ await expect(soldier).toBeVisible();
  await expect(soldier).toHaveText('Infanteriesoldat');
  // All 3D unit-card names now occupy one line, with the price below.
  // Keep the entire accessible name in the DOM; only visual overflow clips.
  expect(await soldier.evaluate(el=>getComputedStyle(el).whiteSpace)).toBe('nowrap');
  await page.locator('#sf-tabs [data-tab="vehicles"]').click();
  const artillery=page.locator('[data-unit="artillery"]');
+ await expect(artillery).toBeVisible();
  await expect(artillery.locator('.card-name')).toHaveText('Raketenwerfer');
  expect(await artillery.locator('.card-name').evaluate(el=>getComputedStyle(el).whiteSpace)).toBe('nowrap');
  expect(await artillery.locator('.card-cost')).toHaveText('600');
@@ -165,6 +172,7 @@ test('Audio resumes after suspension; locked production stays legible; interrupt
  await selectEngineer(page);
  await page.locator('#sf-classic-root .catalog-tabs [data-tab="buildings"]').first().click();
  await expect(page.locator('[data-build="barracks"]')).toBeDisabled();
+ await expect(page.locator('[data-build="barracks"] .sf-card-image img')).toHaveAttribute('data-sf-icon-status','ready');
  const filter=await page.locator('[data-build="barracks"] .sf-card-image img')
    .evaluate(el=>({filter:getComputedStyle(el).filter,opacity:getComputedStyle(el).opacity}));
  // Unavailable building thumbnails are intentionally dimmed and softly

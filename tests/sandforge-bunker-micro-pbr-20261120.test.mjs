@@ -11,6 +11,30 @@ import {MILITARY_MICRO_PBR_REVISION,militarySurfaceRole,enhanceMilitaryMicroPBR}
 import {tintFactionMaterials} from '../scripts/webgl-faction-accents.js';
 import {finishBuildingFacadeShading} from '../scripts/webgl-building-shading.js';
 
+test('compact production bunker keeps five seats and fits the original footprint',()=>{
+ for(const team of [0,1]){
+  const root=createDefensiveBunker(team);
+  assert.equal(root.userData.bunkerFiringPorts,5);
+  assert.equal(root.scale.x,.90);
+  const slots=root.children.filter(m=>m.name.startsWith('Bunker_Embrasure_'));
+  assert.equal(slots.length,5);
+  for(const slot of slots){
+   assert.ok(slot.isMesh&&slot.visible);
+   assert.ok(Math.abs(Math.hypot(slot.position.x,slot.position.z)-55)<1e-6);
+  }
+  const marker=root.getObjectByName('Bunker_FactionMarker');
+  assert.ok(marker?.isMesh&&marker.visible);
+  assert.ok(root.children.some(m=>m.material?.userData.sandforgeAuthoredBunker&&
+   m.material.map?.isTexture&&m.material.bumpMap?.isTexture));
+  const rows=root.children.filter(m=>m.userData.bunkerSandbags);
+  assert.equal(rows.length,2);
+  assert.ok(rows.every(m=>m.isInstancedMesh&&m.count>0&&m.userData.openEntrance));
+  const bounds=new THREE.Box3().setFromObject(root);
+  for(const axis of ['x','z'])assert.ok(bounds.min[axis]>=-79&&bounds.max[axis]<=79);
+  assert.ok(bounds.max.y<=105);
+ }
+});
+
 test('authored bunker keeps FIVE genuine recessed ports, a proper roof, one real team flag and native hitbox',()=>{
  assert.equal(BUNKER_VISUAL_PORT_COUNT,5);
  assert.equal(BUILDINGS.bunker.width,155);

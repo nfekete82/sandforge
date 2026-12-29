@@ -7,7 +7,7 @@ import {planDesertWaterways,desertWaterExclusion} from '../scripts/webgl-desert-
 import {planDesertEcoregion} from '../scripts/webgl-desert-ecoregion-plan.js';
 import {buildGeologicalMesaSurface,CANYON_GEOLOGY} from '../scripts/webgl-authentic-canyon-geology.js';
 
-test('Bunker accepts a right-click base ray hit and filters allied living infantry',()=>{
+test('Bunker accepts a right-click geometry hit and filters allied living infantry',()=>{
  const ui=readFileSync('scripts/webgl-battlefield.js','utf8');
  assert.match(ui,/b\.kind==='bunker'&&b\.owner===0&&\s*b\.hp>0&&b\.buildRemaining<=0&&this\.bases\.get\(b\.id\)\?\.node\.visible/);
  assert.match(ui,/if\(event\.button===2[^\n]*\)\{[\s\S]*?const bunker=this\.bunkerAtPointer\(event\)/);
@@ -15,7 +15,7 @@ test('Bunker accepts a right-click base ray hit and filters allied living infant
  assert.match(ui,/this\.game\.boardBunker\(bunker\.id,ids\)/);
  assert.doesNotMatch(ui,/hit\?\.type==='building'&&hit\.entity\.kind==='bunker'/);
 });
-test('All four desert maps suppress decorative FoW glows, NOT true visibility',()=>{
+test('All six desert maps suppress decorative FoW glows, NOT true visibility',()=>{
  const a=readFileSync('scripts/webgl-atmosphere-3d.js','utf8');
  const preview=readFileSync('scripts/webgl-preview.js','utf8');
  assert.match(preview,/showFrontierClouds:!\(desertRegion&&spacious\)/);

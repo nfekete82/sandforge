@@ -25,6 +25,7 @@ function missionScene(){
  enemyHQ.hp=0;
  s.observedEnemyHQ={id:enemyHQ.id,x:enemyHQ.x,y:enemyHQ.y};
  g.time=405;g.memories[1].push({...tower});
+ for(const sector of g.territories)sector.owner=1;
  s.enemyHQEliminatedAt=300;
  s.intel=[{id:tower.id,seenAt:400}];
  const old={kind:'structure',sector:tower.territory,objective:tower.id,
@@ -55,6 +56,17 @@ test('5.0: real losses, expired lock and stale intelligence still allow a differ
   assert.notEqual(s.mission,old,variant+' must permit evidence-based replanning');
   assert.ok(s.aborted>0,variant);
  }
+});
+test('5.0: a newly neutral frontier interrupts an unrelated siege',()=>{
+ const {g,s,old,ctx,tower}=missionScene();
+ const sector=g.territories.find(t=>t.id!==tower.territory&&
+  Math.hypot(t.point.x-tower.x,t.point.y-tower.y)>660);
+ assert.ok(sector);
+ sector.owner=-1;
+ const next=chooseMission(g,s,{x:0,y:0},ctx);
+ assert.notEqual(next,old);
+ assert.equal(next.kind,'capture');
+ assert.equal(next.sector,sector.id);
 });
 test('5.0: destroyed tower is not locked by a stale mission',()=>{
  const {g,s,old,ctx,tower}=missionScene();

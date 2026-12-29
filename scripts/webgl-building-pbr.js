@@ -163,6 +163,8 @@ export function finishDesertBuildingMaterials(model,kind){
   const materials=Array.isArray(mesh.material)?mesh.material:[mesh.material];
   const result=materials.map(source=>{
    if(!source?.isMeshStandardMaterial)return source;
+   // A populated UV set already owns the finish, including on moving ghosts.
+   if(source.map?.image&&source.normalMap?.image&&source.roughnessMap?.image)return source;
    const role=buildingSurfaceRole(kind,mesh.name,source.name);
    if(!role||source.transparent&&source.opacity<.45)return source;
    if(source.userData?.sandforgeBuildingPBRRevision===DESERT_BUILDING_PBR_REVISION&&

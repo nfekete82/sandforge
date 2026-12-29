@@ -71,7 +71,13 @@ test('overhaul assets: detailed buildings, 64 real weapon views, compact turret 
  const read=(path)=>JSON.parse(fs.readFileSync(new URL('../'+path,import.meta.url))),gltf=path=>{const b=fs.readFileSync(new URL('../'+path,import.meta.url));return JSON.parse(b.subarray(20,20+b.readUInt32LE(12)));};
  assert.equal(BUILDINGS.turret.width,72);assert.equal(BUILDINGS.turret.radius,30);
  for(const team of [0,1]){
-  for(const kind of ['turret','barracks']){const a=read(`src/assets/reborn/buildings-3d/${kind}-${team}.json`);assert.ok(a.design.parts>=120);const g=gltf(`src/assets/reborn/buildings-3d/${a.model}`);assert.ok(g.materials.some(m=>m.name==='Atlas faction enamel'));if(kind==='turret'){assert.equal(a.turret.directions,64);assert.equal(a.turret.frames.length,64);assert.equal(a.turret.muzzles.length,64);assert.ok(g.nodes.some(n=>n.name==='TurretHead'));assert.ok(g.animations.some(c=>c.name==='TurretTraverse'));assert.deepEqual(a.turret.pivot,[256-a.turret.originalBounds.x,382-a.turret.originalBounds.y]);}}
+  for(const kind of ['turret','barracks']){const a=read(`src/assets/reborn/buildings-3d/${kind}-${team}.json`);assert.ok(a.design.parts>=120);const g=gltf(`src/assets/reborn/buildings-3d/${a.model}`);if(kind==='barracks'){
+   assert.equal(g.meshes.length,213);
+   assert.ok(g.materials.some(m=>m.name==='SF_OriginalPBR_trim'&&m.pbrMetallicRoughness.baseColorTexture));
+   for(const name of ['door_leaf_L','door_leaf_R','door_recess_back'])
+    assert.ok(g.nodes.some(n=>n.name===name));
+  }else assert.ok(g.materials.some(m=>m.name==='Atlas faction enamel'));
+  if(kind==='turret'){assert.equal(a.turret.directions,64);assert.equal(a.turret.frames.length,64);assert.equal(a.turret.muzzles.length,64);assert.ok(g.nodes.some(n=>n.name==='TurretHead'));assert.ok(g.animations.some(c=>c.name==='TurretTraverse'));assert.deepEqual(a.turret.pivot,[256-a.turret.originalBounds.x,382-a.turret.originalBounds.y]);}}
   const parts=[];for(const role of ['infantry','heavy','medic','engineer']){const a=read(`src/assets/reborn/prototype/${role}-${team}.json`);parts.push(a.design.parts);assert.equal(a.design.role,role);assert.ok(a.design.maxGripError<.002);assert.equal(a.frames.length,296);const g=gltf(`src/assets/reborn/prototype/${role}-${team}.glb`);assert.ok(g.materials.some(m=>m.name==='Atlas faction enamel'));}
   assert.ok(new Set(parts).size>=3);
  }

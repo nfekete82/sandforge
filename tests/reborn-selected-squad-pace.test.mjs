@@ -7,6 +7,8 @@ function fixture(){
  const g=new Simulation(2074,4);
  g.aiClock=1e8;
  g.units=[];g.bases=[];
+ // Isolated skirmish with neither side having established a base.
+ g.hadBuildings=[false,false];
  g.world.blocked.fill(0);g.world.opaque.fill(0);
  g.status='playing';g.paused=false;
  // Reset persisted base history when replacing the entire starting roster.

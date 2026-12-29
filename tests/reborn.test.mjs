@@ -263,7 +263,7 @@ test('reborn: construction respects ownership, terrain, occupied footprints, cre
  assert.ok(g.buildError(0,'barracks',{x:2200,y:900}));assert.ok(g.buildError(0,'barracks',g.bases[0]));
  const b=buildWithWorker(g,0,'barracks',site);assert.ok(b);assert.equal(g.credits[0],before-200);assert.equal(b.buildRemaining,12);assert.equal(g.recruit(b.id,'heavy'),false);
  assert.equal(buildWithWorker(g,0,'barracks',site),null);assert.equal(g.credits[0],before-200);g.paused=true;advance(g,10);assert.equal(b.buildRemaining,12);g.paused=false;
- advance(g,13);assert.equal(b.buildRemaining,0);assert.ok(b.hp>799);const preRecruit=g.credits[0];assert.equal(preRecruit,before-BUILDINGS.barracks.cost+g.income(0));assert.equal(g.recruit(b.id,'heavy'),true);assert.equal(g.credits[0],preRecruit-UNITS.heavy.cost);advance(g,9);assert.ok(g.units.some(u=>u.kind==='heavy'&&u.hp===UNITS.heavy.hp));
+ advance(g,13);assert.equal(b.buildRemaining,0);assert.ok(b.hp>799);assert.equal(UNITS.heavy.cost,300);const preRecruit=g.credits[0];assert.equal(preRecruit,before-BUILDINGS.barracks.cost+g.income(0));assert.equal(g.recruit(b.id,'heavy'),true);assert.equal(g.credits[0],preRecruit-UNITS.heavy.cost);advance(g,9);assert.ok(g.units.some(u=>u.kind==='heavy'&&u.hp===UNITS.heavy.hp));
 });
 test('reborn: typed production enforces the producer, refunds each type and preserves later queue timing',()=>{
  const g=peaceful();g.credits[0]=3000;const factory=buildWithWorker(g,0,'factory',buildSite(g,'factory'));advance(g,19);

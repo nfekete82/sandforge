@@ -69,6 +69,8 @@ test('3D can board and unload both Humvee and ten-seat helicopter',()=>{
 
 test('real 20Hz ten-seat helicopter lands, loads, lifts off, lands and unloads',()=>{
  const g=new Simulation(2074,4);g.aiClock=1e8;g.units=[];g.bases=[];
+ // Isolated skirmish with neither side having established a base.
+ g.hadBuildings=[false,false];
  g.world.blocked.fill(0);g.world.opaque.fill(0);g.status='playing';g.paused=false;
  // This is a fresh HQ-less transport scenario, not a destroyed-base match.
  g.hadBuildings=[false,false];

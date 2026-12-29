@@ -110,6 +110,14 @@ export class Renderer {
     this.prepareTerrain();
     const sites=[...this.game.territories.map(t=>t.point),...this.game.bases.filter(b=>b.kind==='headquarters'),...this.game.startRegions.map(r=>r.center)];
     this.groundDetails=createGroundDetails(this.game.world,sites);
+    // Keep the blocked ground readable with the existing desert rock art.
+    // The map still owns the original collision footprints and save data.
+    for(const ruin of this.game.world.generated?.ruins??[]){
+      this.groundDetails.push({
+        kind:'rock',x:ruin.x,y:ruin.y,rotation:ruin.rotation,
+        radius:Math.max(ruin.width/3.7,ruin.depth/2.4),variant:ruin.variant
+      });
+    }
     paintGroundDetails(this.terrainSurface.getContext('2d')!,this.groundDetails,this.groundTextures);
     this.palms.reset(this.groundDetails,this.game);
     const mini=this.miniTerrain.getContext('2d',{willReadFrequently:true})!;mini.drawImage(this.terrainSurface,0,0,224,224);mini.save();mini.scale(224/this.game.world.size,224/this.game.world.size);this.paintCliffs(mini);mini.restore();

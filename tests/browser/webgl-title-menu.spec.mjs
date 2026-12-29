@@ -17,7 +17,11 @@ test('3D starts with the original Sandforge title and enters a real playable cam
  await page.locator('#sf3d-options-save').click();
  await page.locator('#sf3d-new').click();
  await expect(page.locator('#sf3d-new-dialog')).toBeVisible();
- await expect(page.locator('#sf3d-desert-map option')).toHaveCount(6);
+ const maps=page.locator('#sf3d-desert-map option');
+ await expect(maps).toHaveCount(6);
+ expect(await maps.evaluateAll(nodes=>nodes.map(n=>n.value))).toEqual([
+  'desert-strike','broken-empire','burning-horizon','last-stronghold','plateau-crossroads','mesa-highlands'
+ ]);
  await page.locator('#sf3d-desert-map').selectOption('desert-strike');
  await page.locator('#sf3d-new-confirm').click();
  await expect(page).toHaveURL(url=>Object.entries({bastions:'8',seed:'9999',play:'1',

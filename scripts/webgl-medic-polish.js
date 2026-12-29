@@ -16,6 +16,9 @@ const materials={
  strap:new THREE.MeshStandardMaterial({name:'Medic sand straps',color:'#ae9c82',roughness:.96,metalness:0}),
  steel:new THREE.MeshStandardMaterial({name:'Medic dark buckles',color:'#69675d',roughness:.94,metalness:.02})
 };
+const canisterGeometry=new THREE.CylinderGeometry(.051,.051,.22,9);
+const bandageGeometry=new THREE.CylinderGeometry(.075,.075,.43,10);
+const antennaGeometry=new THREE.CylinderGeometry(.008,.009,.22,7);
 const cachedGeometry=new Map();
 function boxGeometry(w,h,d,r=0){
  const key=[w,h,d,r].join(':');
@@ -66,13 +69,13 @@ function addPack(pack){
   part(pack,'SideKitTop'+x,[.107,.040,.16],'charcoal',[x,.025,-.083],.009);
  }
  cross(pack,'SidePouchCross',[-.263,-.084,-.168],'xy',.35);
- const vial=new THREE.Mesh(new THREE.CylinderGeometry(.051,.051,.22,9),materials.ceramic);
+ const vial=new THREE.Mesh(canisterGeometry,materials.ceramic);
  vial.name='SF_Medic_SupplyCanister';vial.position.set(.346,-.10,-.083);vial.scale.setScalar(.8);
  vial.userData={factionAccent:true,medicArt:true,nonPlayable:true};
  vial.castShadow=true;vial.raycast=()=>{};pack.add(vial);
  part(pack,'CanisterGreenBand',[.092,.037,.092],'green',[.346,-.130,-.083],.005);
  // Rolled bandage secured under the kit. Everything is torso/bone anchored.
- const roll=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.43,10),materials.ceramic);
+ const roll=new THREE.Mesh(bandageGeometry,materials.ceramic);
  roll.name='SF_Medic_BandageRoll';roll.rotation.z=Math.PI/2;
  roll.position.set(0,-.293,-.103);roll.scale.setScalar(.82);roll.castShadow=true;
  roll.userData={factionAccent:true,medicArt:true,nonPlayable:true};
@@ -80,7 +83,7 @@ function addPack(pack){
  for(const x of [-.13,.13])
   part(pack,'RollStrap'+x,[.041,.132,.146],'charcoal',[x,-.293,-.103],.005);
  // Matched matte antenna, without the old emissive/reflective sparkle.
- const antenna=new THREE.Mesh(new THREE.CylinderGeometry(.008,.009,.22,7),materials.charcoal);
+ const antenna=new THREE.Mesh(antennaGeometry,materials.charcoal);
  antenna.name='SF_Medic_MatteAntenna';antenna.position.set(.148,.34,-.094);
  antenna.userData={factionAccent:true,medicArt:true,nonPlayable:true};
  antenna.raycast=()=>{};pack.add(antenna);

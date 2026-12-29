@@ -45,7 +45,8 @@ test('factory embeds color, normals and metallic roughness for its detailed roof
    const mat=doc.materials.find(m=>m.name==='Sandforge_Factory_'+name);
    assert.ok(mat,name+' exists');
    const pbr=mat.pbrMetallicRoughness;
-   assert.deepEqual(pngResolution(asset,pbr.baseColorTexture.index),{width:512,height:512});
+   const size=name==='roof'?1024:512;
+   assert.deepEqual(pngResolution(asset,pbr.baseColorTexture.index),{width:size,height:size});
    assert.deepEqual(pngResolution(asset,mat.normalTexture.index),{width:256,height:256});
    assert.deepEqual(pngResolution(asset,pbr.metallicRoughnessTexture.index),{width:256,height:256});
   }
@@ -53,6 +54,8 @@ test('factory embeds color, normals and metallic roughness for its detailed roof
   assert.deepEqual(pngResolution(asset,camo.pbrMetallicRoughness.baseColorTexture.index),{width:512,height:512});
   const team=doc.materials.find(m=>m.name==='Sandforge_Factory_team');
   assert.ok(team.extensions?.KHR_materials_unlit,'original faction markings stay crisp');
+ const bands=positionBounds(asset,'SF_Factory_PBR_team');
+  assert.ok(bands.max[1]>2.88&&bands.min[1]<1.17,'roof and facade share the same team paint');
   assert.deepEqual([FACTION_BLUE,FACTION_RED],['#2c6799','#a64b43']);
  }
 });

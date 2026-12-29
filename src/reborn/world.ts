@@ -311,7 +311,13 @@ export class World {
   walkable(p: Point, obstacles: {x:number;y:number;radius:number}[]=[],clearance=0): boolean {
     const i=this.index(p);
     if(!(i>=0&&p.x>=10&&p.y>=10&&p.x<=this.size-10&&p.y<=this.size-10&&!this.blocked[i]))return false;
-    for(const o of obstacles)if(Math.hypot(p.x-o.x,p.y-o.y)<o.radius+RULES.infantry.radius+clearance)return false;
+    for(const o of obstacles){
+      const radius=o.radius+RULES.infantry.radius+clearance;
+      const dx=p.x-o.x,dy=p.y-o.y;
+      // Reject distant bases and decorations before the exact circle test.
+      if(Math.abs(dx)>=radius||Math.abs(dy)>=radius)continue;
+      if(Math.hypot(dx,dy)<radius)return false;
+    }
     if(clearance>0)for(const d of clearanceDirections){const j=this.indexXY(p.x+d.x*clearance,p.y+d.y*clearance);if(j<0||this.blocked[j])return false;}
     return true;
   }
@@ -347,6 +353,18 @@ export class World {
   }
   line(a: Point,b: Point,obstacles: {x:number;y:number;radius:number}[]=[],clearance=0,maxSlope=Infinity): boolean {
     const steps=Math.max(1,Math.ceil(Math.hypot(a.x-b.x,a.y-b.y)/(this.cell*.45)));
+    // A long ray samples the same obstacles many times. Keep all circles
+    // touching its expanded bounds, including the boundary, for the exact
+    // per-probe checks. The extra unit covers floating-point interpolation.
+    if(steps>=8&&obstacles.length>=8){
+      const minX=Math.min(a.x,b.x),maxX=Math.max(a.x,b.x);
+      const minY=Math.min(a.y,b.y),maxY=Math.max(a.y,b.y);
+      obstacles=obstacles.filter(o=>{
+        const extent=o.radius+RULES.infantry.radius+clearance+1;
+        return o.x+extent>=minX&&o.x-extent<=maxX&&
+          o.y+extent>=minY&&o.y-extent<=maxY;
+      });
+    }
     for(let i=1;i<=steps;i++) if(!this.walkable({x:a.x+(b.x-a.x)*i/steps,y:a.y+(b.y-a.y)*i/steps},obstacles,clearance))return false;
     return this.groundVehicleStepSafe(a,b,maxSlope,clearance+10);
   }

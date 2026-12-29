@@ -12,7 +12,9 @@ for(const seed of [2988452066,3610769721]){
    game.step(.05);
    if(firstAttack===null&&game.tactical.state.phase==='attack')firstAttack=game.time;
    if(firstCapture===null&&game.territories.some(t=>initiallyNeutral.has(t.id)&&t.owner===1)){
-    firstCapture=game.time;break;
+    firstCapture=game.time;
+   }
+   if(firstCapture!==null&&firstAttack!==null){break;
    }
   }
   const ai=game.tactical.state;

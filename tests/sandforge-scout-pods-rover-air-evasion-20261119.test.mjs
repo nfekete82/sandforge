@@ -21,7 +21,7 @@ test('two sleek rocket tubes per side, moved outside body instead of bulky boxes
   'starboard launcher is level with port');
  assert.ok(root.children[0].position.x<0&&root.children[1].position.x>0);
  for(const pod of root.children){
-  assert.ok(Math.abs(pod.position.x)>=14&&Math.abs(pod.position.x)<=25,'pods tucked tight beside the cabin, not hovering away');
+  assert.ok(pod.position.x===(pod===root.children[0]?-25:14),'pods tucked tight beside the cabin, not hovering away');
   assert.ok(pod.position.y>=16,'pods raised from underbelly to cabin hardpoints');
   const tubes=pod.children.filter(c=>c.isMesh&&c.geometry?.type==='CylinderGeometry'&&
     c.material?.color?.getHexString()==='1d2420');

@@ -29,11 +29,31 @@ test('validated strategy never chooses a blocked or false canyon entrance',()=>{
  assert.equal(original.x,500,'old v4 caller keeps exactly its old heuristic');
 });
 
-for(const m of maps.filter(m=>m.id==='broken-empire'||m.id==='last-stronghold'))test(
- m.name+' (v5): every physically drawn gap has at least one verified route from each bank',()=>{
- const g=Simulation.campaign(m.seed,m.mapVersion,m.terrain,5);
+const scenarios=maps.filter(m=>m.generatorVersion>=5&&m.kind!=='open-basin');
+for(const m of maps.filter(m=>m.id==='broken-empire'||m.id==='last-stronghold'))
+ scenarios.push({...m,generatorVersion:5});
+for(const m of scenarios)test(
+ m.name+' (v'+m.generatorVersion+'): every physically drawn gap has at least one verified route from each bank',()=>{
+ const g=Simulation.campaign(m.seed,m.mapVersion,m.terrain,m.generatorVersion);
  const w=g.world,ridge=w.generated.ridges[0];
- assert.ok(ridge.ramps.length,'the historical fixture must expose a real pass');
+ if(m.id==='mesa-highlands'){
+  assert.equal(w.generated.landscapeKind,'mesa-highlands');
+  assert.equal(w.generated.ridges.length,0);
+  assert.equal(w.generated.plateaus.length,2);
+  for(const mesa of w.generated.plateaus){
+   const exit={x:mesa.center.x+mesa.direction.x*mesa.rampEnd,y:mesa.center.y+mesa.direction.y*mesa.rampEnd};
+   for(const [a,b] of [[mesa.center,exit],[exit,mesa.center]]){
+    // The historical v7 highlands use steep infantry approaches.
+    // Audit both directions with the infantry footprint. Vehicle-grade
+    // passes on the current v10 ridges are exercised separately below.
+    const path=w.path(a,b,[],Math.max(0,UNITS.infantry.radius-10));
+    assert.equal(w.line(a,b,[],clearance(),slope),false,'v7 cliff exceeds artillery grade');
+    assert.ok(path.length&&d(path.at(-1),b)<w.cell*1.4);
+   }
+  }
+  return;
+ }
+ assert.ok(ridge.ramps.length>0);
  for(const p of ridge.ramps){
   const y=ridgeHeightAtX(ridge,p.x),shift=ridge.width*.5+210;
   const near={x:p.x,y:y-shift},far={x:p.x,y:y+shift};
@@ -57,16 +77,17 @@ for(const m of maps.filter(m=>m.id==='broken-empire'||m.id==='last-stronghold'))
 test('Burning Horizon saves retain their original v4 routes after the v10 map update',()=>{
  const p=maps.find(m=>m.id==='burning-horizon');
  assert.equal(p.generatorVersion,10);
- const game=Simulation.campaign(p.seed,p.mapVersion,p.terrain,4);
- assert.equal(game.world.generatorVersion,4);
- assert.equal(game.world.generated.landscapeKind,'diagonal-ridge');
- assert.equal(game.tactical.ai37Mode,'coordinated');
- const restored=Simulation.load(JSON.parse(JSON.stringify(game.save())));
- assert.equal(restored.world.generatorVersion,4);
- assert.deepEqual(restored.world.generated.ridges,game.world.generated.ridges);
- assert.deepEqual(restored.world.blocked,game.world.blocked);
+ for(const version of [4,10]){
+  const game=Simulation.campaign(p.seed,p.mapVersion,p.terrain,version);
+  assert.equal(game.world.generatorVersion,version);
+  assert.equal(game.world.generated.landscapeKind,'diagonal-ridge');
+  assert.equal(game.tactical.ai37Mode,'coordinated');
+  const restored=Simulation.load(JSON.parse(JSON.stringify(game.save())));
+  assert.equal(restored.world.generatorVersion,version);
+  assert.deepEqual(restored.world.generated.ridges,game.world.generated.ridges);
+  assert.deepEqual(restored.world.blocked,game.world.blocked);
+ }
 });
-
 test('backwards compatibility: v4 physical-pass override never changes historical saves',()=>{
  const p=maps.find(m=>m.id==='last-stronghold');
  const old=Simulation.campaign(p.seed,p.mapVersion,p.terrain,4);
