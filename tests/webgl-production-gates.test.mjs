@@ -61,13 +61,13 @@ test('pause uses simulation clock; stale events and missing models do not hide u
 for(const owner of [0,1])test(`GLB faction ${owner} has a real opening; UVs and PBR textures survive`,()=>{
  const raw=readFileSync(new URL(`../src/assets/reborn/buildings-3d/factory-${owner}.glb`,import.meta.url));
  const len=raw.readUInt32LE(12),j=JSON.parse(raw.subarray(20,20+len)),bin=raw.subarray(28+len);
- const exit=j.nodes.find(n=>n.name==='SF_Factory_PBR_OpenBay');
- assert.ok(exit,'the original vehicle-factory GLB must have a permanent, open exit');
- assert.equal(exit.extras?.vehicleDriveThrough,true);
- assert.equal(j.nodes.some(n=>n.name==='FactoryRollupDoor'),false,
-  'no blocking gate leaves or visual door dependency');
+ const doors=j.nodes.filter(n=>n.name==='FactoryRollupDoor');
+ assert.equal(doors.length,1,'one movable panel must clear the opening');
+ const exit=doors[0];
+ assert.ok(Number.isInteger(exit.mesh));
+ assert.equal(j.nodes.some(n=>n.name==='SF_Factory_PBR_OpenBay'),false);
  assert.ok(j.images.length>0);assert.ok(j.materials.some(m=>m.pbrMetallicRoughness?.baseColorTexture));
- const moving=new Set(),ray=new THREE.Raycaster(new THREE.Vector3(.18,.75,1.7),new THREE.Vector3(0,0,-1),0,2.5);
+ const moving=new Set(),ray=new THREE.Raycaster(new THREE.Vector3(.18,.75,2.85),new THREE.Vector3(0,0,-1),0,2.5);
  const scene=new THREE.Group();
  for(const [ni,n]of j.nodes.entries()){
   if(n.mesh===undefined||moving.has(ni))continue;
@@ -85,10 +85,16 @@ for(const owner of [0,1])test(`GLB faction ${owner} has a real opening; UVs and 
    }
    if(p.indices!==undefined){const a=j.accessors[p.indices],v=j.bufferViews[a.bufferView],at=(v.byteOffset??0)+(a.byteOffset??0),Ctor=a.componentType===5125?Uint32Array:Uint16Array;
     geometry.setIndex(new THREE.BufferAttribute(new Ctor(bin.buffer.slice(bin.byteOffset+at,bin.byteOffset+at+a.count*Ctor.BYTES_PER_ELEMENT)),1));}
-   const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));mesh.position.fromArray(n.translation??[0,0,0]);scene.add(mesh);
+   const mesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));mesh.position.fromArray(n.translation??[0,0,0]);mesh.name=n.name;scene.add(mesh);
   }
  }
- scene.updateMatrixWorld(true);assert.equal(ray.intersectObjects(scene.children).length,0,'closed fixed facade remains behind the door');
+ scene.updateMatrixWorld(true);
+ const hits=ray.intersectObjects(scene.children);
+ assert.ok(hits.length>0&&hits.every(hit=>hit.object.name===exit.name),'only the door blocks the bay');
+ const shutter=scene.getObjectByName(exit.name);
+ shutter.scale.y=.04;shutter.position.y=1.65;
+ scene.updateMatrixWorld(true);
+ assert.equal(ray.intersectObjects(scene.children).length,0,'no fixed wall or lifted shutter blocks drive-out');
  // The new factory roof is at y~2.5, not below the old 2.0 m probe.
  // Shoot DOWN from above the actual model roof, ignoring the moving door.
  // The new pitched reference hangar rises to ~3.21 m at the ridge;

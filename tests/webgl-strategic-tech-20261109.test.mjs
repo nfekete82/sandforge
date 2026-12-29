@@ -227,12 +227,13 @@ test('new strategy HUD, original 3D buildings and missile visuals all ship in We
  const model=readFileSync('scripts/webgl-strategic-buildings.js','utf8');
  const animation=readFileSync('scripts/webgl-strategic-effects.js','utf8');
  const build=readFileSync('scripts/build.mjs','utf8');
- assert.match(field,/this\.game\.startResearch\(0,upgrade\)/);
+ assert.match(field,/this\.game\.startResearch\(0,kind\)/);
  assert.match(field,/this\.game\.launchStrategicMissile\(0,p\)/);
  assert.match(field,/this\.game\.rearmInterceptor\(this\.selectedBase\)/);
- assert.match(field,/canResearchUpgrade\(techState,kind\)/);
- assert.match(field,/createStrategicBuilding\(kind,owner\)/);
- assert.match(hud,/data-tab="research"/);
+ assert.match(field,/researchDeck\?\.update\(\{\s*base:clickedLab\?base:null,state:techState,credits:g\.credits\[0\],online:researchOnline/);
+ assert.match(field,/createStrategicBuilding\(kind,owner,gateSpan\)/);
+ assert.match(field,/this\.researchDeck=createSandforgeResearchDeck/);
+ assert.match(field,/this\.researchDeckRequestedFor=hit\.entity\.kind==='research'\?hit\.entity\.id:null/);
  assert.match(hud,/data-action="missile-target"/);
  assert.match(hud,/data-action="interceptor-rearm"/);
  assert.match(icons,/strategicBuildingIcon/);

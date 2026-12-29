@@ -23,36 +23,34 @@ function positionBounds(asset,name){
  const m=asset.doc.meshes[n.mesh],a=asset.doc.accessors[m.primitives[0].attributes.POSITION];
  return {min:a.min,max:a.max,count:a.count};
 }
-test('factory reference has full angular pitched hangar roof, raised machinery wing and two proper exhaust towers',()=>{
+test('factory reference has three sloping bays with clerestories, vents and warning panels',()=>{
  for(const owner of [0,1]){
   const asset=glb(owner),{doc,buffer}=asset;
-  assert.equal(doc.asset.generator,'sandforge-industrial-reference-factory-v3-20261120');
+  assert.equal(doc.asset.generator,'factory-three-bay-sawtooth-pbr-20261121');
   assert.ok(buffer.length<18_000_000,'a game asset must stay compact');
   const nodeNames=new Set(doc.nodes.map(n=>n.name));
-  for(const name of ['SF_Factory_PBR_OpenBay','SF_Factory_PBR_ReferenceHangar_v3',
-   'SF_Factory_PBR_roof','SF_Factory_PBR_stack','SF_Factory_PBR_roof_glazing',
-   'SF_Factory_PBR_hazard_white','SF_Factory_PBR_hazard_rust',
-   'SF_Factory_PBR_metal_cladding','SF_Factory_PBR_camo',
-   'SF_Factory_PBR_vent','SF_Factory_PBR_team']){
-    assert.ok(nodeNames.has(name),'missing original industrial detail '+name);
-  }
-  assert.ok(!nodeNames.has('FactoryRollupDoor'),'no blocking door in open hangar');
-  const roof=positionBounds(asset,'SF_Factory_PBR_roof');
-  assert.ok(roof.max[1]>3.10&&roof.min[1]<2.60,'roof slopes, not a flat cuboid');
-  assert.ok(roof.count>100,'authentic roof is panelled with actual 3D surfaces');
-  assert.ok(positionBounds(asset,'SF_Factory_PBR_roof_glazing').count>=48);
-  const stacks=positionBounds(asset,'SF_Factory_PBR_stack');
-  assert.ok(stacks.max[1]>5.5,'two tall technical stacks must be visible');
-  assert.ok(stacks.count>=60);
-  assert.ok(positionBounds(asset,'SF_Factory_PBR_hazard_white').count>=18);
-  assert.ok(positionBounds(asset,'SF_Factory_PBR_hazard_rust').count>=18);
+  for(const part of ['Root','roof','roof_metal','roof_glass','roof_trim','steel_dark','steel_light','camo',
+   'sand','khaki','warning','white','concrete','stone','steel','vent','team'])
+    assert.ok(nodeNames.has('SF_Factory_PBR_'+part),part);
+  assert.equal(doc.nodes.filter(n=>n.name==='FactoryRollupDoor').length,1);
+  const roof=positionBounds(asset,'SF_Factory_PBR_roof_metal');
+  const trim=positionBounds(asset,'SF_Factory_PBR_roof_trim');
+  assert.equal(roof.count,18);
+  assert.ok(roof.max[1]>=3.25&&roof.min[1]===2.64);
+  assert.ok(trim.count>=720&&trim.max[1]>3.75);
+  assert.equal(positionBounds(asset,'SF_Factory_PBR_roof_glass').count,108);
+  const vents=positionBounds(asset,'SF_Factory_PBR_vent');
+  assert.ok(vents.max[1]>3.8&&vents.count>=216);
+  assert.equal(positionBounds(asset,'SF_Factory_PBR_white').count,60);
+  assert.equal(positionBounds(asset,'SF_Factory_PBR_warning').count,72);
   assert.ok(doc.meshes.length<=38,'static architecture merged by PBR material, no tiny-mesh drawcall explosion');
  }
 });
 test('factory embeds authored 1024 roof PBR and proper normal/metallic roughness maps rather than painted placeholders',()=>{
  for(const owner of [0,1]){
   const asset=glb(owner),{doc}=asset;
-  const names=['roof','camo','concrete','metal_cladding','stack','vent'];
+  const names=doc.materials.map(m=>m.name.replace(/^Sandforge_Factory_/,''));
+  assert.equal(new Set(names).size,17);
   for(const name of names){
    const mat=doc.materials.find(m=>m.name==='Sandforge_Factory_'+name);
    assert.ok(mat,name+' exists');
@@ -64,14 +62,14 @@ test('factory embeds authored 1024 roof PBR and proper normal/metallic roughness
    const normal=pngResolution(asset,mat.normalTexture.index);
    const rough=pngResolution(asset,pbr.metallicRoughnessTexture.index);
    if(name==='roof')assert.deepEqual(albedo,{width:1024,height:1024});
-   if(name==='camo'||name==='concrete'||name==='metal_cladding')
+   if(name==='camo'||name==='concrete'||name==='steel')
     assert.ok(albedo.width>=512,'main external PBR must be at least 512px');
    assert.ok(normal.width>=256&&rough.width>=256);
   }
   const team=doc.materials.find(m=>m.name==='Sandforge_Factory_team');
-  const roofTeam=doc.materials.find(m=>m.name==='Sandforge_Factory_roof_team');
-  for(const m of [team,roofTeam])
-   assert.ok(m.extensions?.KHR_materials_unlit,'crisp color-coded roof bands');
+  assert.ok(team.extensions?.KHR_materials_unlit,'crisp color-coded roof bands');
+  const bands=positionBounds(asset,'SF_Factory_PBR_team');
+  assert.ok(bands.max[1]>2.88&&bands.min[1]<1.17,'roof and facade share the same team paint');
   assert.deepEqual([FACTION_BLUE,FACTION_RED],['#2c6799','#a64b43']);
  }
 });
@@ -80,9 +78,9 @@ test('hall exit stays physically open for vehicles, facade star plates stay besi
  const gate=readFileSync('scripts/webgl-production-gates.js','utf8');
  const battle=readFileSync('scripts/webgl-battlefield.js','utf8');
  const portraits=readFileSync('scripts/webgl-portraits.js','utf8');
- assert.match(src,/roofSystem\(\);[\s\S]*factoryUtilityWing\(\);[\s\S]*openFactoryApron\(\)/);
- assert.match(src,/[-]2\.00,2\.24/,'flags placed outside open exit');
- assert.match(src,/from the screenshot|match the distinctive reference silhouette/i);
+ assert.match(src,/buildSawtoothRoof\(\);/);
+ assert.match(src,/for\(const x of \[-1\.35,1\.69\]\)\{[\s\S]*?star\(x,1\.46,2\.381,\.13\)/);
+ assert.match(src,/box\('door',\[\.18,\.86,2\.24\],\[1\.91,FACTORY_GATE_OPEN_HEIGHT,\.15\]\)/);
  assert.match(gate,/if\(gate\.openBay\)return/);
  assert.match(gate,/const driveStart=gate\.openBay\?0/);
  assert.match(battle,/!model\.getObjectByName\('SF_Factory_PBR_ReferenceHangar_v3'\)/,

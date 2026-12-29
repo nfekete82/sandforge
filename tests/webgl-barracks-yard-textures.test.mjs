@@ -129,7 +129,7 @@ test('headquarters PBR depot keeps real crate geometry clear of its wire fence',
  const width=160;
  const factory=createBuildingYard('factory',width);
  const legacy=factory.getObjectByName('BaseSupplyCache');
- assert.equal(legacy.position.x,width*.55,'factory keeps original cache placement');
+ assert.equal(legacy.position.x,width*.43,'factory cache clears the narrower wire enclosure');
  assert.equal(legacy.getObjectByName('SupplyPallet').geometry.parameters.width,43);
  disposeBuildingYard(factory);
 });

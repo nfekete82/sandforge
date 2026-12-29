@@ -44,7 +44,7 @@ test('factory exposes only the actual roll-up shutter and shrunk tank proportion
  const scale=readFileSync('scripts/webgl-scale.js','utf8');
  assert.doesNotMatch(gates,/new THREE.BoxGeometry\(\.018,\.28,\.57\)/);
  assert.match(gates,/meshyShutter:true/);
- assert.match(scale,/if\(kind==='tank'\)return 1\.23/);
+ assert.match(scale,/if\(kind==='tank'\)return 1\.16/);
 });
 test('existing Energiekern income, HP and prices remain untouched',()=>{
  const catalog=readFileSync('src/reborn/catalog.ts','utf8');
@@ -90,14 +90,15 @@ test('single industrial palette and exact reference photo for modern command HQ'
  const workflow=readFileSync('.github/workflows/meshy-structures-import-20261121.yml','utf8');
  assert.match(workflow,/01a1fd66-536b-71d0-9d5a-74afd948e7f9/);
  const build=readFileSync('scripts/build.mjs','utf8');
- assert.match(build,/installedMeshy/);
+ assert.match(build,/const available=Object\.fromEntries\(kinds\.map\(kind=>\[kind,false\]\)\)/);
+ assert.match(build,/available\.airfieldReference=false/);
  assert.match(build,/meshy-structures/);
 });
 
-test('HQ has NO side camo tent; other camo yards keep their own decor',()=>{
+test('HQ, barracks and research retain the compact side net',()=>{
  const source=readFileSync('scripts/webgl-building-yard.js','utf8');
- assert.match(source,/CAMO_NET_BUILDING_KINDS=Object\.freeze\(\['barracks','research'\]\)/);
- assert.doesNotMatch(source,/CAMO_NET_BUILDING_KINDS=Object\.freeze\(\['headquarters'/);
+ assert.match(source,/CAMO_NET_BUILDING_KINDS=Object\.freeze\(\['headquarters','barracks','research'\]\)/);
+ assert.match(source,/CAMO_NET_BUILDING_KINDS\.includes\(kind\)\)attachSmallCamouflageNet\(root,width\)/);
 });
 test('vehicle factory and HQ both receive final identical Sandforge PBR-grade shader',()=>{
  const gameplay=readFileSync('scripts/webgl-battlefield.js','utf8');
@@ -234,11 +235,11 @@ test('HQ door hinges really open, with no freestanding garage or shader cutout',
 test('engineer keeps verified exit while experimental HQ cutout is disabled',()=>{
  const producer=readFileSync('scripts/webgl-production-gates.js','utf8');
  assert.equal(MESHY_HQ_EXPERIMENTAL_SHADER,false);
- assert.match(producer,/meshHeadquartersDoor\\(entry.detail\\)/);
+ assert.match(producer,/meshHeadquartersDoor\(entry.detail\)/);
  assert.match(producer,/openBay:!meshHQDoor/);
  assert.match(producer,/meshyInfantry:true,meshyStart,meshyExit/);
- assert.match(producer,/gate\\.meshyInfantry\\?gate\\.meshyExit\\.getWorldPosition/);
- assert.match(producer,/state.directFoot\\|\\|gate.openBay\\|\\|gate.meshyShutter\\|\\|gate.meshyInfantry/);
+ assert.match(producer,/gate\.meshyInfantry\?gate\.meshyExit\.getWorldPosition/);
+ assert.match(producer,/state.directFoot\|\|gate.openBay\|\|gate.meshyShutter\|\|gate.meshyInfantry/);
 });
 test('radar remains independent of HQ shader fallback',()=>{
  const style=readFileSync('scripts/webgl-meshy-structure.js','utf8');

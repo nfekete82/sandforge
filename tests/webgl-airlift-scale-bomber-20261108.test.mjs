@@ -8,10 +8,10 @@ import {selectedInfantryForTransport,selectedLoadedTransports} from '../scripts/
 import {visualUnitScale,unitVisualYaw,unitRenderAltitude} from '../scripts/webgl-scale.js';
 
 test('3D scale and bomber orientation are presentation-only',()=>{
- assert.equal(visualUnitScale('tank'),1.44);
+ assert.equal(visualUnitScale('tank'),1.16);
  assert.equal(visualUnitScale('scout'),1.34);
- for(const kind of ['infantry','medic','engineer'])assert.equal(visualUnitScale(kind),.56);
- assert.equal(visualUnitScale('heavy'),.58);
+ for(const kind of ['infantry','medic','engineer'])assert.equal(visualUnitScale(kind),.42);
+ assert.equal(visualUnitScale('heavy'),.40);
  assert.equal(visualUnitScale('bomber'),1.03);
  for(const angle of [0,Math.PI/3,Math.PI,Math.PI*1.5]){
   assert.ok(Math.abs(unitVisualYaw('bomber',angle)-unitVisualYaw('scout',angle)-Math.PI)<1e-9);
@@ -64,11 +64,14 @@ test('3D can board and unload both Humvee and ten-seat helicopter',()=>{
  assert.match(src,/kind:'board',target:carrier\.id,x:carrier\.x,y:carrier\.y/);
  assert.match(src,/this\.game\.transports\.unload\(carrier\.id,point\)/);
  assert.match(src,/unitRenderAltitude\(u\.kind,u\.flightHeight\?\?1\)/);
- assert.match(hud,/Transporthubschrauber ausladen/);
+ assert.match(src,/data-action="unload" title="Alle Passagiere ausladen \(U\)"/);
+ assert.match(src,/data-passenger-id/);
 });
 
 test('real 20Hz ten-seat helicopter lands, loads, lifts off, lands and unloads',()=>{
  const g=new Simulation(2074,4);g.aiClock=1e8;g.units=[];g.bases=[];
+ // Isolated skirmish with neither side having established a base.
+ g.hadBuildings=[false,false];
  g.world.blocked.fill(0);g.world.opaque.fill(0);g.status='playing';g.paused=false;
  // The simulation now stops when every opposing unit/building is gone.
  const observer=g.spawn(1,{x:300,y:300},'infantry');g.stop([observer.id],true);

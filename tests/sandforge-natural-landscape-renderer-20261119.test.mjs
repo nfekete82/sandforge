@@ -25,7 +25,7 @@ const geometryOptions=()=>({
 test('v3 sand roads are one vertex-alpha mesh with feathered sides, not two stacked bands',()=>{
  const setup=geometryOptions();
  const meshes=createLandscapeMeshes(setup);
- const roads=meshes.filter(m=>m.userData.roadNetwork);
+ const roads=meshes.filter(m=>m.userData.unconnectedTrackRemnants&&m.userData.roadNetwork===false&&m.userData.noBastionGuidance);
  assert.equal(roads.length,1);
  const mesh=roads[0],attr=mesh.geometry.getAttribute('color');
  assert.equal(attr.itemSize,4,'RGBA needed for physically fading road edges');
@@ -78,7 +78,10 @@ test('new cliffs reuse the existing Sandforge sandstone PBR atlas and fractured 
  assert.equal(ridge.material.map,atlas.map);
  assert.equal(ridge.material.normalMap,atlas.normalMap);
  assert.equal(ridge.material.roughnessMap,atlas.roughnessMap);
- assert.equal(ridge.material.flatShading,true,'weathered sandstone must be faceted');
+ assert.equal(ridge.material.flatShading,false,'shared sandstone uses continuous normals over eroded shelves');
+ const normals=ridge.geometry.getAttribute('normal');
+ assert.equal(normals.count,ridge.geometry.getAttribute('position').count);
+ assert.ok(normals.array.every(Number.isFinite));
  assert.equal(ridge.geometry.getAttribute('uv').itemSize,2);
  assert.equal(ridge.geometry.getAttribute('uv').count,
    ridge.geometry.getAttribute('position').count);

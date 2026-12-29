@@ -66,7 +66,7 @@ test('authored Plateau Crossroads: prominent cliff, visible dirt roads and no ex
   biome:'desert',mapId:map.id,lowQuality:true,showOutcrops:false
  });
  const cliff=meshes.find(m=>m.userData?.erodedRidge);
- const road=meshes.find(m=>m.userData?.roadNetwork);
+ const road=meshes.find(m=>m.userData?.unconnectedTrackRemnants&&m.userData.roadNetwork===false&&m.userData.noBastionGuidance);
  assert.ok(cliff?.geometry?.attributes?.position?.count>1000,'large plateau cliff is missing');
  assert.ok(road?.geometry?.attributes?.position?.count>1000,'visible valley road geometry missing');
  assert.ok(cliff.material.map?.isTexture&&cliff.material.normalMap?.isTexture,

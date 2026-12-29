@@ -22,7 +22,7 @@ test('blue, red, and neutral-owned bastions show blue/red/white 3D lights',()=>{
  detachBastionBeacon(glow);
  assert.equal(node.children.length,0);
 });
-test('ownership colour survives income upgrades and 3D source swaps',()=>{
+test('ownership colour survives income upgrades and 3D source swaps',async()=>{
  const battlefield=await import('node:fs').then(fs=>fs.readFileSync('scripts/webgl-battlefield.js','utf8'));
  assert.match(battlefield,/setBastionBeaconColor\(entry.ownerBeacon,territory.owner\)/);
  assert.match(battlefield,/entry.halo.material.color.set\(bastionOwnerLight\(territory.owner\)\)/);

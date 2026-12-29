@@ -1,3 +1,4 @@
+import {finishKit} from './webgl-field-finish.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone as cloneSkeleton} from 'three/addons/utils/SkeletonUtils.js';
@@ -420,6 +421,18 @@ function queueHumanPortraitReadback(model,renderer){
  infantryPortraitRenderTail=pending.catch(()=>{});
  return pending;
 }
+// The icon loader creates a private GLTF, and renderModelPortrait disposes
+// only its cloned geometry/materials. Release the original GLTF images once
+// the readback has finished. Runtime kit textures are shared and stay alive.
+function releasePortraitMaps(scene){
+ const textures=new Set();
+ scene.traverse(node=>{
+  if(!node.isMesh)return;
+  for(const m of Array.isArray(node.material)?node.material:[node.material])
+   for(const value of Object.values(m))if(value?.isTexture)textures.add(value);
+ });
+ for(const texture of textures)texture.dispose();
+}
 async function renderHumanInfantryIcon(kind,renderer){
  const source=humanInfantryPortraitPath(kind);
  if(!source||!renderer)throw new Error('No 3D infantry portrait renderer: '+kind);
@@ -438,10 +451,11 @@ async function renderHumanInfantryIcon(kind,renderer){
  // Clone only after all role-specific gear has been attached, including
  // shared cloth, rocket launcher parts, medical insignia and engineer wrench.
  isolatePortraitMeshes(model);
+ finishKit(model);
  const skeletons=new Set();
  model.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton)skeletons.add(node.skeleton);});
  try{return await queueHumanPortraitReadback(model,renderer);}
- finally{for(const skeleton of skeletons)skeleton.dispose();}
+ finally{for(const skeleton of skeletons)skeleton.dispose();releasePortraitMaps(data.scene);}
 }
 
 export function unitIcon(kind,renderer){
@@ -552,7 +566,9 @@ async function rasterizeBuildingIcon(kind,renderer){
     paintFactionRoofStripes(model,kind,0);
     paintFactionEntranceBanners(model,kind,0);
    }
-   return renderModelPortrait(model,renderer,{buildingCard:true,headquartersCard:authoredHQ});
+   finishKit(model);
+   try{return renderModelPortrait(model,renderer,{buildingCard:true,headquartersCard:authoredHQ});}
+   finally{releasePortraitMaps(data.scene);}
   }catch(error){
    console.warn('Desert building PBR portrait fallback:',kind,error);
   }

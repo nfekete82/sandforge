@@ -90,19 +90,21 @@ test('reborn: fog, AI, partial capture and production survive a deterministic sa
  assert.throws(()=>Simulation.load({version:1}));const corrupt=g.save();corrupt.credits[0]=-20;assert.throws(()=>Simulation.load(corrupt));
 });
 
-test('reborn: Bastion control cannot end a battle while enemy units or buildings survive',()=>{
+test('reborn: Bastion control cannot end a battle, destroying the final enemy structure does',()=>{
  const g=peaceful();
  for(const id of [4,5,11])g.territories[id].owner=0;
  g.step();assert.equal(g.status,'playing','captured sectors are not enemy elimination');
  const enemyHQ=g.bases.find(b=>b.owner===1&&b.kind==='headquarters');
  assert.ok(enemyHQ&&enemyHQ.hp>0);
+ const outpost={...enemyHQ,id:9010,kind:'generator',x:300,y:300};
+ g.bases.push(outpost);
  enemyHQ.hp=0;g.step();
  assert.equal(g.status,'playing','destroying the enemy HQ alone is not enough');
  assert.equal(enemyHQ.owner,1,'destroyed HQ never transfers to blue');
- g.units=g.units.filter(u=>u.owner!==1);
- g.step();assert.equal(g.status,'victory','only all enemy assets being destroyed ends the battle');
- const lost=peaceful();lost.bases[0].hp=0;lost.step();assert.equal(lost.status,'playing');
- lost.units=lost.units.filter(u=>u.owner!==0);lost.step();assert.equal(lost.status,'defeat');
+ assert.ok(g.units.some(u=>u.owner===1));
+ outpost.hp=0;g.step();assert.equal(g.status,'victory','final structure triggers base elimination');
+ const lost=peaceful();assert.ok(lost.units.some(u=>u.owner===0));
+ lost.bases[0].hp=0;lost.step();assert.equal(lost.status,'defeat');
 });
 
 test('reborn: Bastion capture never resurrects or transfers a destroyed enemy HQ',()=>{
@@ -111,6 +113,8 @@ test('reborn: Bastion capture never resurrects or transfers a destroyed enemy HQ
  const scout=g.spawn(0,{...t.point});advance(g,9);assert.equal(t.owner,1);assert.equal(t.progress,0);
  g.units=[];
  for(let i=0;i<4;i++)g.spawn(0,g.world.nearest({x:b.x-145-i*25,y:b.y-70},g.obstacles(),g.units));
+ const finalBase={...b,id:9010,kind:'generator',x:520,y:520,hp:BUILDINGS.generator.hp,radius:BUILDINGS.generator.radius};
+ g.bases.push(finalBase);
  const survivor=g.spawn(1,{x:300,y:300},'infantry');g.stop([survivor.id],true);
  g.updateVision();g.command(g.units.filter(u=>u.owner===0).map(u=>u.id),{...b,kind:'attack',target:b.id});advance(g,50);
  assert.equal(b.hp,0);assert.equal(t.owner,1);assert.equal(g.status,'playing');
@@ -118,12 +122,12 @@ test('reborn: Bastion capture never resurrects or transfers a destroyed enemy HQ
  assert.equal(t.owner,0,'Bastion and territory are captured normally');
  assert.equal(b.owner,1,'the destroyed enemy HQ never changes faction');
  assert.equal(b.hp,0,'the captured territory must never restore a destroyed HQ');
- assert.equal(g.status,'playing','one surviving opponent prevents early victory');
+ assert.equal(g.status,'playing','the surviving base prevents early victory');
  const restored=Simulation.load(g.save());
  assert.equal(restored.bases.find(x=>x.id===b.id).owner,1);
  assert.equal(restored.bases.find(x=>x.id===b.id).hp,0,
   'save/load must preserve destroyed enemy command center ownership');
- survivor.hp=0;g.step();assert.equal(g.status,'victory');
+ survivor.hp=0;g.step();assert.equal(g.status,'playing');finalBase.hp=0;g.step();assert.equal(g.status,'victory');
 });
 
 test('reborn: AI decisions do not depend on player infantry hidden by its fog',()=>{
@@ -244,7 +248,7 @@ test('reborn: construction respects ownership, terrain, occupied footprints, cre
  assert.ok(g.buildError(0,'barracks',{x:2200,y:900}));assert.ok(g.buildError(0,'barracks',g.bases[0]));
  const b=buildWithWorker(g,0,'barracks',site);assert.ok(b);assert.equal(g.credits[0],before-200);assert.equal(b.buildRemaining,12);assert.equal(g.recruit(b.id,'heavy'),false);
  assert.equal(buildWithWorker(g,0,'barracks',site),null);assert.equal(g.credits[0],before-200);g.paused=true;advance(g,10);assert.equal(b.buildRemaining,12);g.paused=false;
- advance(g,13);assert.equal(b.buildRemaining,0);assert.ok(b.hp>799);assert.equal(g.recruit(b.id,'heavy'),true);assert.equal(g.credits[0],85);advance(g,9);assert.ok(g.units.some(u=>u.kind==='heavy'&&u.hp===UNITS.heavy.hp));
+ advance(g,13);assert.equal(b.buildRemaining,0);assert.ok(b.hp>799);assert.equal(g.recruit(b.id,'heavy'),true);assert.equal(UNITS.heavy.cost,300);assert.equal(g.credits[0],before-200+35-UNITS.heavy.cost);advance(g,9);assert.ok(g.units.some(u=>u.kind==='heavy'&&u.hp===UNITS.heavy.hp));
 });
 test('reborn: typed production enforces the producer, refunds each type and preserves later queue timing',()=>{
  const g=peaceful();g.credits[0]=3000;const factory=buildWithWorker(g,0,'factory',buildSite(g,'factory'));advance(g,19);
@@ -317,7 +321,8 @@ test('reborn: air capture requires ground proximity and a defeated headquarters,
   Object.assign(air,disconnected.point);advance(g,9);assert.equal(disconnected.owner,0);assert.equal(disconnected.progress,0);
  const hq=g.bases[1],target=g.territories[hq.territory];g.territories[4].owner=0;g.territories[11].owner=0;
  Object.assign(air,target.point);advance(g,9);assert.equal(target.owner,1);assert.equal(target.progress,0);
- hq.hp=0;advance(g,RULES.captureTime);assert.equal(target.owner,0);assert.equal(hq.owner,0);assert.equal(hq.hp,RULES.headquarters.hp*.5);
+ g.bases.push({...hq,id:9002,kind:'generator',x:520,y:520,hp:BUILDINGS.generator.hp,radius:BUILDINGS.generator.radius});
+ hq.hp=0;advance(g,RULES.captureTime);assert.equal(target.owner,0);assert.equal(hq.owner,1);assert.equal(hq.hp,0);
 });
 test('reborn: engineers repair nearby buildings and a completed turret independently defends its perimeter',()=>{
  const g=peaceful();g.credits[0]=3000;const tower=buildWithWorker(g,0,'turret',buildSite(g,'turret'));advance(g,11);tower.hp=400;

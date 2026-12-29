@@ -24,7 +24,11 @@ test('3D soldiers: health changes, weapon fire, hit recoil and death effect foll
   const corpse=a.scene.children.filter(x=>x.userData.deathEffect);
   const removed=!b.units.has(unit.id);
   b.presentation.stepRemnants(3.3,true);
-  return {initial,damage,flash,corpses:corpse.length,removed,remaining:a.scene.children.filter(x=>x.userData.deathEffect).length};
+  const retained=corpse.every(o=>o.parent===a.scene);
+  b.presentation.stepRemnants(5.6,true);
+  const alpha=b.presentation.remnants[0].fadeMaterials[0].material.opacity;
+  b.presentation.stepRemnants(.11,true);
+  return {retained,alpha,initial,damage,flash,corpses:corpse.length,removed,remaining:a.scene.children.filter(x=>x.userData.deathEffect).length};
  });
  expect(before.damage.hp).toBeLessThan(before.initial.hp);
  expect(before.damage.hurt).toBeGreaterThan(0);
@@ -32,6 +36,9 @@ test('3D soldiers: health changes, weapon fire, hit recoil and death effect foll
  expect(before.flash.shown).toBe(true);
  expect(before.corpses).toBeGreaterThan(0);
  expect(before.removed).toBe(true);
+ expect(before.retained).toBe(true);
+ expect(before.alpha).toBeGreaterThan(0);
+ expect(before.alpha).toBeLessThan(.05);
  expect(before.remaining).toBe(0);
  expect(await page.evaluate(()=>window.__sandforgeWebGL.battlefield.presentation.showHealth)).toBe('smart');
  await page.locator('[data-action="health"]').click();

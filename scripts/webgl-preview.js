@@ -1,3 +1,4 @@
+import {UnitInstances} from './webgl-unit-instances.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
@@ -251,7 +252,7 @@ function updateSimulationBanner(){
  matchResultOverlay.render(game.status);
  battleDebrief.render(game.status);
  const reason=game.status!=='playing'?'':!running?
-  'SIMULATION PAUSIERT'+(pauseSource?' ('+pauseSource+')':'')+' · ▶ zum Fortsetzen':
+  'SIMULATION PAUSIERT'+(query.has('debug')&&pauseSource?' ('+pauseSource+')':'')+' · ▶ zum Fortsetzen':
   game.paused?'SIMULATION INTERN PAUSIERT':'';
  // The tactical menu already explains the pause. Do not show a second,
  // stale "Leertaste" banner behind its modal overlay.
@@ -1127,7 +1128,7 @@ console.info('Sandforge terrain cliffs:',{
 boundaryCliffs=addBoundaryCliffs({scene,size,heightAt,seed,lowQuality:query.get('lite')==='1',softRim:spacious,hardVoid:spacious});
 const stones=instancedStone();
 // Authored 3D burned civilian cars with actual geometry and PBR weathering.
-// Only the four fixed desert maps; visual-only and never registered with
+// Only the fixed desert maps; visual-only and never registered with
 // simulation collision, unit selection, saves or route-finding.
 const burnedSedans=desertMap&&biome==='desert'
  ?createBurnedSedanWrecks({scene,world,terrain,seed,
@@ -1416,7 +1417,16 @@ function updateAttackWarning(){
  }
 }
 let lastFrame=performance.now(),frames=0,lastOutcome=game.status;
+// Snap in the light's view plane, independent of the RTS camera heading.
+// Small pans no longer sweep shadow texels across stationary units.
+const shadowStep=(sun.shadow.camera.right-sun.shadow.camera.left)/sun.shadow.mapSize.x;
+const lightDirection=sunlightOffset.clone().normalize();
+const lightRight=new THREE.Vector3().crossVectors(sun.up,lightDirection).normalize();
+const lightUp=new THREE.Vector3().crossVectors(lightDirection,lightRight);
+const shadowAxes=[lightRight,lightUp];
 const reusableShadowShift=new THREE.Vector3();
+// A/B switch keeps the original draw path available for performance audits.
+const unitInstances=query.get('instances')==='off'?null:new UnitInstances(scene);
 function animate(now){
  performanceWatch.begin(now);
  const dt=Math.min(.08,(now-lastFrame)/1000);lastFrame=now;
@@ -1461,7 +1471,8 @@ function animate(now){
  const beforeAux=performanceWatch.enabled?performance.now():0;
  if(running)groundTracks.capture();
  groundTracks.update(visualDt,running);
- battlefield.updateCommandPulse(visualDt);
+ // The command indicator uses real time, including during tactical pause.
+ battlefield.updateCommandPulse(dt);
  const beforeEffects=performanceWatch.enabled?performance.now():0;
  effects.update(visualDt,running,accumulator);
  strategicEffects.update(running);
@@ -1472,8 +1483,13 @@ function animate(now){
  stepCamera(dt);
  controls.update();
  // Keep the shadow-map volume centered on the active camera area.
- reusableShadowShift.copy(controls.target).sub(sun.target.position);
- sun.position.add(reusableShadowShift);sun.target.position.add(reusableShadowShift);
+ reusableShadowShift.copy(controls.target);
+ for(const axis of shadowAxes){
+  const offset=controls.target.dot(axis);
+  reusableShadowShift.addScaledVector(axis,Math.round(offset/shadowStep)*shadowStep-offset);
+ }
+ sun.target.position.copy(reusableShadowShift);
+ sun.position.copy(reusableShadowShift).add(sunlightOffset);
  atmosphere.update(visualDt);
  oases.update(now*.001);
  desertWater?.update(now*.001);
@@ -1483,7 +1499,8 @@ function animate(now){
  desertArt.update(now*.001,game.weather.intensity);
  if(performanceWatch.enabled)performanceWatch.auxiliary(performance.now()-beforeAux);
  const beforeRender=performanceWatch.enabled?performance.now():0;
- renderer.render(scene,camera);
+ if(unitInstances)unitInstances.render(renderer,scene,camera,battlefield.units);
+ else renderer.render(scene,camera);
  if(battlefield.buildPreview?.visible){
   // A second render pass guarantees the translucent construction silhouette
   // is always visible even behind rocks, soldiers, the black fog or buildings.
@@ -1543,6 +1560,7 @@ async function main(){
   // The 3D battlefield is live immediately; heavyweight PBR assets stream in.
   battlefield.sync(true);
   status.dataset.ready='true';
+  if(query.has('play')&&!query.has('debug'))status.hidden=true;
   setStatus((desertMap?desertMap.name+' · ':terrain.battlefield?(terrain.landscapeKind?document.title.split(' · ')[2]+' · ':'')+
   TERRAIN_LABELS[terrain.battlefield.profile]+' · Seed '+seed+' · ':'')+
   'WebGL2 aktiv · '+chunks+' Terrain-Chunks · '+stones+' Felsen · '+ruins+' 3D-Ruinen · 3D-Spielmechanik aktiv.');

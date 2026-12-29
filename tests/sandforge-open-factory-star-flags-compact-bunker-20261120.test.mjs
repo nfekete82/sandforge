@@ -81,15 +81,18 @@ try{
 }finally{
  rmSync(temp,{recursive:true,force:true});
 }
-for(const team of [0,1])test('real generated factory-'+team+' has exposed PBR workshop with zero shutters',()=>{
+for(const team of [0,1])test('real generated factory-'+team+' has one independently movable PBR workshop shutter',()=>{
  const {raw,doc,binStart}=glbDocs.get(team);
- assert.equal(doc.asset.generator,'sandforge-industrial-reference-factory-v3-20261120');
+ assert.equal(doc.asset.generator,'factory-three-bay-sawtooth-pbr-20261121');
  const names=new Set(doc.nodes.map(n=>n.name));
- assert.ok(names.has('SF_Factory_PBR_OpenBay'));
- assert.ok(!names.has('FactoryRollupDoor'));
- const marker=doc.nodes.find(n=>n.name==='SF_Factory_PBR_OpenBay');
- assert.equal(marker.extras?.vehicleDriveThrough,true);
- assert.deepEqual(marker.translation,[.18,.23,1.10]);
+ assert.ok(!names.has('SF_Factory_PBR_OpenBay'));
+ const shutters=doc.nodes.filter(n=>n.name==='FactoryRollupDoor');
+ assert.equal(shutters.length,1);
+ const shutter=doc.meshes[shutters[0].mesh].primitives[0];
+ assert.ok(doc.materials[shutter.material].normalTexture);
+ const bounds=doc.accessors[shutter.attributes.POSITION];
+ assert.ok(bounds.min[0]<-.8&&bounds.max[0]>1.24&&bounds.min[2]>2.1);
+ assert.ok(bounds.min[1]<.02&&bounds.max[1]>=1.7);
  assert.ok(names.has('SF_Factory_PBR_roof'));
  assert.ok(names.has('SF_Factory_PBR_concrete'));
  assert.ok(names.has('SF_Factory_PBR_steel_dark'));
@@ -104,7 +107,7 @@ for(const team of [0,1])test('real generated factory-'+team+' has exposed PBR wo
  }
  assert.ok(data.length>50);
  const centerBlocks=data.filter(([x,y,z])=>Math.abs(z-2.10)<.14&&
-  x> -1.50*1.10&&x<1.85*1.10&&y>.4&&y<1.95);
+  x>-.75&&x<1.1&&y>.4&&y<1.65);
  assert.equal(centerBlocks.length,0,'visual entrance must be physically empty');
  const roofAccessor=doc.accessors[findMesh('SF_Factory_PBR_roof').primitives[0].attributes.POSITION];
  assert.ok(roofAccessor.max[0]-roofAccessor.min[0]>5.5);

@@ -5,7 +5,7 @@ import {HIGH_GROUND_SIGHT_MULTIPLIER} from '../dist/src/reborn/rolling-hills.js'
 import {RULES} from '../dist/src/reborn/config.js';
 
 const game=()=>{
- const g=new Simulation(2074,19);
+ const g=new Simulation(2074,23,false,false,'flat');
  g.highGroundEnabled=false;
  g.world.blocked.fill(0);g.world.opaque.fill(0);
  // Simulate a real, gentle high-ground plateau using the same actual
@@ -15,6 +15,17 @@ const game=()=>{
  g.tactical.observe=()=>{};
  return g;
 };
+test('legacy v19 maps use the original hill footprint for the sight bonus',()=>{
+ const g=new Simulation(2074,19);
+ const u={kind:'infantry',owner:0,x:g.world.size*.5,y:g.world.size*.5};
+ assert.equal(g.world.generated.battlefield,undefined);
+ const base=g.sight(u);
+ g.hills.push({x:u.x,y:u.y,radius:100,peak:68});
+ g.highGroundEnabled=true;
+ assert.equal(g.sight(u),base*1.16);
+ u.x+=42;
+ assert.equal(g.sight(u),base);
+});
 test('ground infantry, rocket soldiers and tanks get a modest +16% high-ground sight bonus',()=>{
  const g=game();
  assert.equal(HIGH_GROUND_SIGHT_MULTIPLIER,1.16);

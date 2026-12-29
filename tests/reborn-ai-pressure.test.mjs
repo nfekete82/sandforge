@@ -40,8 +40,25 @@ test('AI pressure: a rock detour does not freeze the leader; open-ground cohesio
 });
 for(const seed of [2026,42])test(`AI pressure: real campaign ${seed} reaches the player front and fires within five simulated minutes`,()=>{
  const g=Simulation.campaign(seed),blue=new Set(g.territories.filter(t=>t.owner===0).map(t=>t.id));let firstFire=null,firstCapture=null;
+ // Campaign bootstrap starts with no buildings and an unguarded outer
+ // sector. Give the player a real HQ and a guard on the exposed front.
+ const engineer=g.units.find(u=>u.owner===0&&u.kind==='engineer');
+ const rifle=g.units.find(u=>u.owner===0&&u.kind==='infantry');
+ const site=g.headquartersCandidates(0).find(p=>!g.buildError(0,'headquarters',p));
+ const hq=g.build(0,'headquarters',site,[engineer.id]);
+ assert.ok(hq&&hq.buildRemaining>0);
+ const enemy=g.startRegions[1].center;
+ const distance=t=>Math.hypot(t.point.x-enemy.x,t.point.y-enemy.y);
+ const front=g.territories.filter(t=>blue.has(t.id)&&t.neighbors.some(n=>!blue.has(n)))
+  .sort((a,b)=>distance(a)-distance(b))[0];
+ assert.equal(g.command([rifle.id],{kind:'move',...front.point}),1);
  for(let i=0;i<3000&&g.status==='playing';i++){
-  g.step(.1);if(firstFire===null&&g.shots.some(s=>s.owner===1))firstFire=g.time;
+  g.step(.1);
+  if(firstFire===null&&g.shots.some(s=>s.owner===1)){
+   assert.equal(hq.buildRemaining,0);
+   assert.ok(g.shots.some(s=>s.owner===1&&s.hit&&s.targetClass==='infantry'));
+  }
+  if(firstFire===null&&g.shots.some(s=>s.owner===1))firstFire=g.time;
   if(firstCapture===null&&g.territories.some(t=>blue.has(t.id)&&t.owner===1))firstCapture=g.time;
  }
  assert.ok(firstFire!==null&&firstFire<300,`no real attack in seed ${seed}`);assert.ok(firstCapture!==null&&firstCapture<240,`no player-front pressure in seed ${seed}`);

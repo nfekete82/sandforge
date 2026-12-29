@@ -74,20 +74,31 @@ export async function loadAuthenticDesertScenery({
    const model=await loader.loadAsync(DESERT_MODEL_FILES[kind]);
    const data=prepareRealPbrModel(model.scene,kind);
    prepared.push(data);
-   for(const part of data.geometries){
+   // One map-wide bounding sphere forced every distant tree and rock
+   // through both passes. Four local batches keep frustum culling useful.
+   const quadrants=[[],[],[],[]];
+   for(const p of points)quadrants[Number(p.x>=half)+2*Number(p.y>=half)].push(p);
+   for(const part of data.geometries)for(const group of quadrants){
+    if(!group.length)continue;
     const instanced=new THREE.InstancedMesh(part.geometry,part.materials.length===1?
-     part.materials[0]:part.materials,points.length);
+     part.materials[0]:part.materials,group.length);
     instanced.name='visual-desert-'+kind+'-'+part.name;
     instanced.userData={visualOnly:true,nonPlayable:true,nonBlocking:true,
      glbScenery:true,model:kind,modelAsset:DESERT_MODEL_FILES[kind]};
     instanced.raycast=()=>{};
     instanced.castShadow=!lowQuality;
     instanced.receiveShadow=true;
-    for(const [i,p] of points.entries()){
+    for(const [i,p] of group.entries()){
      dummy.position.set(p.x-half,heightAt(p.x,p.y)-.7,p.y-half);
      dummy.rotation.set(p.lean,p.angle,0);
-     dummy.scale.setScalar(p.scale);dummy.updateMatrix();
+     const spread=kind==='sandstone'?1:1+.105*Math.sin(p.x*.31+p.y*.47);
+     dummy.scale.set(p.scale*spread,p.scale,p.scale*spread);dummy.updateMatrix();
      instanced.setMatrixAt(i,dummy.matrix);
+     if(kind==='saguaro'){
+      // Subtle age variation within a stand, keeping the ribbed albedo.
+      const tone=Math.sin(p.x*.07+p.y*.23);
+      instanced.setColorAt(i,new THREE.Color(1.13+.14*tone,1.26-.08*tone,1.08-.09*tone));
+     }
     }
     instanced.instanceMatrix.needsUpdate=true;
     instanced.computeBoundingSphere();
@@ -107,6 +118,7 @@ export async function loadAuthenticDesertScenery({
   triangles:totalTriangles,
   dispose(){
    if(disposed)return;disposed=true;root.removeFromParent();
+   for(const mesh of meshes)mesh.dispose();
    for(const part of prepared){
     for(const g of part.geometries)g.geometry.dispose();
     for(const m of part.materials)m.dispose();

@@ -5,6 +5,7 @@ import {Simulation} from '../dist/src/reborn/simulation.js';
 import {BUILDINGS,UNITS} from '../dist/src/reborn/catalog.js';
 import {SandforgeConstructionRecovery} from '../dist/webgl-construction-recovery.js';
 import {createStrategicBuilding,isStrategicBuilding,STRATEGIC_BUILDING_KINDS} from '../scripts/webgl-strategic-buildings.js';
+import {createReconDrone} from '../scripts/webgl-recon-drone.js';
 import {createRocketInfantry} from '../scripts/webgl-rocket-infantry.js';
 
 test('Canyon v15-v18: 3D campaign saves remain reloadable without changing simulation',()=>{
@@ -23,6 +24,17 @@ test('Canyon v15-v18: 3D campaign saves remain reloadable without changing simul
 
 test('all combat GLBs and standard structures exist; strategic facilities use actual procedural 3D models',()=>{
  for(const kind of Object.keys(UNITS))for(const team of [0,1]){
+  if(kind==='supply'){
+   assert.deepEqual(UNITS[kind].producers,[]);
+   assert.equal(existsSync('dist/src/assets/reborn/prototype/supply-'+team+'.glb'),false);
+   continue;
+  }
+  if(kind==='drone'){
+   const drone=createReconDrone(team);
+   assert.equal(drone.userData.rotors.length,4);
+   assert.ok(drone.getObjectByName('R01_Optic').isMesh);
+   continue;
+  }
   // The rocket soldier is a real authored Three.js mesh, not a GLB file.
   if(kind==='rocket'){
    const model=createRocketInfantry(team);
@@ -112,9 +124,18 @@ test('WebGL RTS menu v2: isolated tabs and real 192x132 unit sprite portraits',(
  assert.match(css,/data-tab="buildings"/);
  assert.match(css,/data-tab="territories"/);
  for(const kind of Object.keys(UNITS)){
+  if(kind==='supply'){
+   assert.deepEqual(UNITS[kind].producers,[]);
+   assert.doesNotMatch(js,/createSupplyTruck/);
+   continue;
+  }
+  if(kind==='drone'){
+   assert.match(js,/renderModelPortrait\(createReconDrone\(0\),renderer/);
+   continue;
+  }
   // Rocket HUD art is generated from the same PBR 3D soldier at runtime.
   if(kind==='rocket'){
-   assert.match(js,/createRocketInfantry\(0\)/);
+   assert.match(js,/if\(kind==='rocket'\)attachRocketLauncherToInfantry\(model,owner\)/);
    continue;
   }
   const folder=kind==='medic'?'prototype':'animation';
@@ -163,7 +184,7 @@ test('3D and classic campaign share HQ-first economy, save flags and unit produc
 test('3D Fog is black until discovery and zoom is constrained like the classic RTS',()=>{
  const preview=readFileSync('dist/webgl-preview.js','utf8');
  const adapter=readFileSync('dist/webgl-battlefield.js','utf8');
- assert.match(preview,/Simulation\.campaign\(seed,sizes\[bastions\]\)/);
+ assert.match(preview,/Simulation\.campaign\(seed,sizes\[bastions\],profile,generatorVersion\)/);
  assert.match(preview,/controls\.minZoom=wideView\?\.42:\.46;controls\.maxZoom=3\.5/);
  assert.match(preview,/cameraRay\.setFromCamera\(c,camera\)/);
  assert.match(preview,/cameraGroundPlane/);

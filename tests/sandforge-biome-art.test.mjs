@@ -21,9 +21,12 @@ test('WebGL build packages biome renderer and menu selection',()=>{
  const preview=readFileSync('dist/webgl-preview.js','utf8');
  const menu=readFileSync('dist/webgl-title-menu.js','utf8');
  const build=readFileSync('scripts/build.mjs','utf8');
- assert.match(html,/id="sf3d-biome"/);
- assert.match(html,/<option value="snow">/);
- assert.match(html,/<option value="jungle">/);
+ assert.match(html,/id="sf3d-desert-map"/);
+ for(const biome of ['snow','jungle']){
+  assert.equal(normalizeBiome(new URLSearchParams({biome}).get('biome')),biome);
+ }
+ assert.match(preview,/const biome=normalizeBiome\(query\.get\('biome'\)\)/);
+ assert.match(menu,/resume:true,legacy:data\.mapVersion<=18,biome,mapId/);
  assert.match(preview,/addBiomeVegetation\(/);
  assert.match(preview,/biome==='desert'\?sandTexture\(\)/);
  assert.match(preview,/new SandforgeCombatEffects\(\{[^}]*biome/);
@@ -53,7 +56,7 @@ test('instanced biome vegetation is deterministic, cosmetic and bounded',()=>{
  };
  const blocked=new Uint8Array(16);
  const world={
-  size:3000,blocked,
+  size:3000,mapVersion:24,blocked,
   walkable:({x,y})=>x>0&&y>0&&x<3000&&y<3000
  };
  const options={

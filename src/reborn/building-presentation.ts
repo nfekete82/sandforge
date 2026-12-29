@@ -9,7 +9,8 @@ interface Layer {image:string;pivot:[number,number];frames:Frame[];period:number
 export interface BuildingAtlas {version:1;kind:StructureKind;team:Owner;design:{parts:number;triangles:number;name:string};model:string;body:{image:string;width:number;height:number;pivot:[number,number];solidBounds:Frame;top:number};activity:Layer|null;beacon:Layer|null;sweep?:Layer;turret?:Layer&{directions:number;muzzles:number[][][]};clips:{name:string;duration:number}[];bakedShadow:boolean}
 export interface BuildingSprite {image:HTMLImageElement;x:number;y:number;w:number;h:number;center:number;foot:number;bodyWidth:number;bodyHeight:number}
 interface Loaded {data:BuildingAtlas;body:HTMLImageElement;activity:HTMLImageElement|null;beacon:HTMLImageElement|null;sweep:HTMLImageElement|null;turret:HTMLImageElement|null;construction:Layer|null;constructionImage:HTMLImageElement|null;sprite:BuildingSprite}
-const kinds:StructureKind[]=['headquarters','bastion','barracks','factory','airfield','generator','turret'];
+export const classicBuildingKinds:BuildingKind[]=['headquarters','turret','generator','barracks','factory','airfield'];
+const kinds:StructureKind[]=[...classicBuildingKinds,'bastion'];
 export class BuildingPresentation {
  private assets=new Map<string,Loaded>();
  async load():Promise<void>{await Promise.all(kinds.flatMap(kind=>(kind==='bastion'?[0,1,-1]:[0,1]).map(async team=>{

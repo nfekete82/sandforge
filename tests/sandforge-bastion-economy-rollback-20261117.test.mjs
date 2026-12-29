@@ -9,7 +9,7 @@ import {globalCatalogAvailability} from '../scripts/webgl-global-catalog.js';
 test('modern campaigns use 8/12/16 Bastions, with eight selected in both 3D menus',()=>{
  const html=readFileSync('webgl-preview.html','utf8');
  assert.match(html,/<select id="bastions"><option value="8" selected>8<\/option>/);
- assert.match(html,/<select id="sf3d-map-size"><option value="8" selected>Standard · 8 Bastionen<\/option>/);
+ assert.match(html,/<select id="sf3d-desert-map">\s*<option value="desert-strike" selected>DESERT STRIKE · 8 Bastionen<\/option>/);
  assert.doesNotMatch(html,/<option value="4">Klein · 4 Bastionen<\/option>/);
  for(const [version,count] of [[24,8],[25,12],[26,16]]){
   const layout=mapLayout(version);

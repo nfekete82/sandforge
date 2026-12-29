@@ -117,7 +117,7 @@ a:hover{text-decoration:underline}
 </dialog>
 <dialog id="sf3d-new-dialog" aria-label="Neue 3D-Kampagne">
  <small>SANDFORGE / NEUE KAMPAGNE</small><h1>Schlachtfeld wählen</h1>
- <p>Vier klassische Wüstenkarten mit der bisherigen Sandgrafik. Jede Karte bleibt bei einem Neustart exakt gleich.</p>
+ <p>Sechs Wüstenkarten mit 8, 12 oder 16 Bastionen. Bei einem Neustart bleibt das Gelände identisch.</p>
  <label class="sf3d-field" for="sf3d-desert-map">Wüsten-Schlachtfeld
   <select id="sf3d-desert-map">
    <option value="desert-strike" selected>DESERT STRIKE · 8 Bastionen</option>
@@ -141,15 +141,15 @@ a:hover{text-decoration:underline}
   <select id="sf3d-quality"><option value="high">Hohe Details / PBR-Modelle</option><option value="lite">Leistungsmodus / vereinfachte Modelle</option></select>
  </label>
  <label class="sf3d-check" for="sf3d-fog"><input id="sf3d-fog" type="checkbox" checked> Nebel des Krieges</label>
- <label class="sf3d-check" for="sf3d-sound"><input id="sf3d-sound" type="checkbox" checked> Audio aktivieren (nach Klick)</label>
- <label class="sf3d-check" for="sf3d-music-enabled"><input id="sf3d-music-enabled" type="checkbox" checked> Sandforge Soundtrack · dezente Hintergrundmusik</label>
+ <label class="sf3d-check" for="sf3d-sound"><input id="sf3d-sound" type="checkbox" checked> Audio aktivieren</label>
+ <label class="sf3d-check" for="sf3d-music-enabled"><input id="sf3d-music-enabled" type="checkbox"> Sandforge Soundtrack</label>
  <label class="sf3d-check" for="sf3d-engine-sounds"><input id="sf3d-engine-sounds" type="checkbox" checked> Motorgeräusche nur bei tatsächlicher Fahrt</label>
  <label class="sf3d-slider" for="sf3d-master-volume"><span>Gesamtlautstärke <output id="sf3d-master-value">85 %</output></span><input id="sf3d-master-volume" type="range" min="0" max="100" step="1" value="85" aria-label="Gesamtlautstärke"></label>
  <label class="sf3d-slider" for="sf3d-effects-volume"><span>Effekte und Motoren <output id="sf3d-effects-value">85 %</output></span><input id="sf3d-effects-volume" type="range" min="0" max="100" step="1" value="85" aria-label="Effektlautstärke"></label>
  <label class="sf3d-slider" for="sf3d-music-volume"><span>Musiklautstärke <output id="sf3d-music-value">22 %</output></span><input id="sf3d-music-volume" type="range" min="0" max="100" step="1" value="22" aria-label="Hintergrundmusik-Lautstärke"></label>
  <button id="sf3d-audio-test" type="button" style="display:block;width:100%;margin:8px 0;border-color:#af9264">SOUND TESTEN</button>
- <p id="sf3d-audio-status" role="status" style="font:12px system-ui;color:#ddc6a0;min-height:18px">Musik läuft als MP3-Schleife, getrennt von Effekten und Funk</p>
- <p>Musik, Effekte und Lautstärke gelten sofort und werden lokal gespeichert. Grafikqualität gilt beim nächsten Start. Audio benötigt eine Benutzeraktion.</p>
+ <p id="sf3d-audio-status" role="status" style="font:12px system-ui;color:#ddc6a0;min-height:18px"></p>
+ <p>Die Lautstärke ändert sich sofort. Das Grafikprofil gilt ab dem nächsten Spielstart.</p>
  <div class="dialog-actions"><button type="button" data-sf3d-close>ABBRECHEN</button><button id="sf3d-options-save" class="primary" type="button">SPEICHERN</button></div>
 </dialog>
 <dialog id="sf3d-pause-dialog" class="pause-menu frame" aria-label="Sandforge Spielmenü">

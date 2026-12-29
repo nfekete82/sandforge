@@ -8,7 +8,7 @@ test('silo and lab retain their major 3D signatures after static batching',()=>{
  const lab=createStrategicBuilding('research',0);
  assert.ok(silo.getObjectByName('Silo_RocketBody'));
  assert.ok(silo.getObjectByName('Silo_RocketNose'));
- assert.ok(silo.getObjectByName('Silo_RocketStageSeam'));
+ assert.ok(silo.getObjectByName('Silo_RocketHatchJoint').geometry.isBufferGeometry);
  assert.ok(lab.getObjectByName('Research_Radar'));
  assert.ok(lab.getObjectByName('Research_SensorArray'));
  for(const model of [silo,lab]){

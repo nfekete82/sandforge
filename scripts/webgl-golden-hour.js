@@ -10,11 +10,11 @@ export const DESERT_GOLDEN_HOUR=Object.freeze({
  sunOffset:Object.freeze([-920,490,680]),
  sunColor:'#ffcc94',
  sunIntensity:2.70,
- skyColor:'#ffe0b6',
- bounceColor:'#756675',
- hemisphereIntensity:1.34,
- fillColor:'#a9c2d8',
- fillIntensity:.54,
+ skyColor:'#ffe8cc',
+ bounceColor:'#a27f69',
+ hemisphereIntensity:1.42,
+ fillColor:'#adcbe5',
+ fillIntensity:.71,
  // Golden airborne dust must not bleach out the black void outside the map.
  fogColor:'#30221a',
  fogDensity:.000055

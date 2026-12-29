@@ -56,26 +56,35 @@ test('3D original-style blueprint: translucent ghost, live site validation and R
  expect(errors).toEqual([]);
 });
 
-test('3D construction: foundations, columns, rails and roof appear by actual build progress',async({page})=>{
+test('3D construction: actual GLB grows from foundation to roof, yard furniture finishes late',async({page})=>{
  test.setTimeout(120000);
  await page.setViewportSize({width:1440,height:900});
  await page.goto('/webgl-preview.html?bastions=4&seed=2074&lite=1&pause=1',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.__sandforgeWebGL?.loaded===true,{timeout:95000});
- const stages=await page.evaluate(()=>{
+ const stages=await page.evaluate(async()=>{
   const a=window.__sandforgeWebGL,g=a.game,b=a.battlefield;
   const site=g.headquartersCandidates(0).find(p=>g.buildError(0,'headquarters',p)===null);
   if(!site)throw Error('No legal site for a new HQ');
   const building=g.build(0,'headquarters',site);
   if(!building)throw Error('HQ construction rejected');
+  b.sync(true);
+  for(let i=0;i<600&&!b.bases.get(building.id)?.detail;i++)
+   await new Promise(resolve=>requestAnimationFrame(resolve));
+  if(!b.bases.get(building.id)?.detail)throw Error('Missing detailed HQ');
   const capture=(fraction)=>{
    building.buildRemaining=(1-fraction)*20;
    b.sync(true,.06,false,1);
    const e=b.bases.get(building.id),c=e?.construction;
    if(!c)throw Error('Missing staged 3D construction');
-   return {progress:fraction,post:c.columns[0].scale.y,
-    top:c.roof.visible,rail0:c.rails[0].meshes[0].visible,
-    rail1:c.rails[1].meshes[0].visible,
-    clipped:c.materials.length>0&&c.materials.every(m=>m.clippingPlanes?.[0]===c.clip),
+   const stage=c.stages.get('building'),plane=stage.plane,materials=[];
+   stage.root.traverseVisible(o=>{if(o.isMesh)materials.push(...[o.material].flat())});
+   let posts=0,visible=0;
+   e.yard.traverse(o=>{if(o.isMesh&&/post|wire|barb|crat|barrel/i.test(o.name)){
+    posts++;if(o.visible)visible++;
+   }});
+   return {progress:fraction,posts,visible,normal:plane.normal.toArray(),
+    fraction:(plane.constant-stage.bottom)/(stage.top-stage.bottom),
+    clipped:materials.length>0&&materials.every(m=>m.clippingPlanes?.[0]===plane&&m.clipShadows),
     label:c.lastLabel,labelWidth:c.label.scale.x,labelHeight:c.label.scale.y,
     labelOpacity:c.label.material.opacity,
     // Compare identical world-space altitudes: billboard must float ABOVE
@@ -83,7 +92,7 @@ test('3D construction: foundations, columns, rails and roof appear by actual bui
     clearance:c.label.position.y-(e.modelHeight?
      Math.max(e.presentation.bar.altitude,e.modelHeight+5):e.presentation.bar.altitude)};
   };
-  const phases=[.1,.42,.82].map(capture);
+  const phases=[.12,.42,.82].map(capture);
   building.buildRemaining=0;building.hp=1200;b.sync(true,.06,false,1);
   const e=b.bases.get(building.id);
   return {phases,finished:e.construction===null,scale:e.node.scale.y,
@@ -96,13 +105,15 @@ test('3D construction: foundations, columns, rails and roof appear by actual bui
  expect(early.labelOpacity).toBeLessThanOrEqual(.9);
  for(const phase of [early,middle,late])
   expect(phase.clearance).toBeGreaterThanOrEqual(44);
- expect(early.top).toBe(false);
- expect(early.rail0).toBe(false);
- expect(middle.post).toBeGreaterThan(early.post);
- expect(middle.rail0).toBe(true);
- expect(middle.rail1).toBe(false);
- expect(late.rail1).toBe(true);
- expect(late.top).toBe(true);
+ for(const stage of stages.phases){
+  expect(stage.normal).toEqual([0,-1,0]);
+  expect(stage.fraction).toBeCloseTo((stage.progress-.10)/.87,5);
+  expect(stage.clipped).toBe(true);
+  expect(stage.posts).toBeGreaterThan(0);
+ }
+ expect(early.visible).toBe(0);
+ expect(middle.visible).toBe(0);
+ expect(late.visible).toBe(late.posts);
  expect(stages.completed).toBe(true);
  expect(stages.finished).toBe(true);
  expect(stages.scale).toBe(1);
@@ -122,13 +133,25 @@ test('3D audio and HUD: clicks enabled by user gesture, complete unit text, zoom
  expect(before.minZoom).toBeCloseTo(.46,2);
  expect(before.vision).toBeCloseTo(1.30,2);
  expect(before.audioEnabled).toBe(true);
- // Unit sprites remain present in the DOM but only the selected producer can show them.
+ // Production cards unlock only when their actual facility is finished.
+ await expect(page.locator('[data-unit="infantry"],[data-unit="artillery"]')).toHaveCount(0);
+ await page.evaluate(()=>{
+  const {game:g,battlefield:b}=window.__sandforgeWebGL,p=g.units[0];
+  for(const [i,kind] of ['headquarters','barracks','factory'].entries())
+   g.bases.push({id:9900+i,kind,radius:55,production:0,cooldown:0,owner:0,x:p.x-420+i*224,y:p.y-172,
+    facing:0,buildRemaining:0,hp:800,queue:[],queueTypes:[],queueCosts:[]});
+  b.sync(true);b.drawInterface();
+ });
+ await page.locator('#sf-tabs [data-tab="infantry"]').click();
  const soldier=page.locator('[data-unit="infantry"] .card-name');
+ await expect(soldier).toBeVisible();
  await expect(soldier).toHaveText('Infanteriesoldat');
  // All 3D unit-card names now occupy one line, with the price below.
  // Keep the entire accessible name in the DOM; only visual overflow clips.
  expect(await soldier.evaluate(el=>getComputedStyle(el).whiteSpace)).toBe('nowrap');
+ await page.locator('#sf-tabs [data-tab="vehicles"]').click();
  const artillery=page.locator('[data-unit="artillery"]');
+ await expect(artillery).toBeVisible();
  await expect(artillery.locator('.card-name')).toHaveText('Raketenwerfer');
  expect(await artillery.locator('.card-name').evaluate(el=>getComputedStyle(el).whiteSpace)).toBe('nowrap');
  expect(await artillery.locator('.card-cost')).toHaveText('600');
@@ -147,6 +170,7 @@ test('Audio resumes after suspension; locked production stays legible; interrupt
  await selectEngineer(page);
  await page.locator('#sf-classic-root .catalog-tabs [data-tab="buildings"]').first().click();
  await expect(page.locator('[data-build="barracks"]')).toBeDisabled();
+ await expect(page.locator('[data-build="barracks"] .sf-card-image img')).toHaveAttribute('data-sf-icon-status','ready');
  const filter=await page.locator('[data-build="barracks"] .sf-card-image img')
    .evaluate(el=>({filter:getComputedStyle(el).filter,opacity:getComputedStyle(el).opacity}));
  // Unavailable building thumbnails are intentionally dimmed and softly
@@ -173,7 +197,7 @@ test('Audio resumes after suspension; locked production stays legible; interrupt
  await page.evaluate(()=>window.__sandforgeWebGL.sound.context.suspend());
  await page.waitForFunction(()=>window.__sandforgeWebGL.sound.context.state==='suspended');
  // The next real pointer interaction is a permitted autoplay-unlock gesture.
- await page.locator('#sf-classic-root .catalog-tabs [data-tab="territories"]').first().click();
+ await page.locator('#sf-classic-root [data-action="sectors"]').first().click();
  await page.waitForFunction(()=>window.__sandforgeWebGL.sound.context.state==='running',{timeout:15000});
  const recovered=await page.evaluate(()=>{
   const a=window.__sandforgeWebGL,g=a.game,repair=a.constructionRecovery;

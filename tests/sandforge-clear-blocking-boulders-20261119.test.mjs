@@ -35,7 +35,7 @@ test('modern desert does not recreate rock meshes or visual boulder scatter',()=
  const environment=readFileSync('scripts/webgl-environment.js','utf8');
  const generation=readFileSync('src/reborn/world-generation.ts','utf8');
  assert.ok(generation.includes('const mesaTarget=modern?0:'));
- assert.ok(preview.includes('if(terrain.battlefield&&terrain.mesas.length)addBattlefieldRocks'));
+ assert.match(preview,/if\(terrain\.battlefield&&terrain\.mesas\.length&&\s*!\(biome==='desert'&&desertRegion\?\.id==='desert-strike'\)\)\s*addBattlefieldRocks\(materials\[0\]\)/);
  assert.ok(preview.includes("spacious&&biome==='desert'?0:spacious?420:1600"));
  assert.ok(environment.includes("if(!(biome==='desert'&&world.mapVersion>=23))this.addDebris()"));
 });

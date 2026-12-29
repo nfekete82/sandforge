@@ -51,6 +51,7 @@ test('4.1: cleanup prefers observed production over neutral land and never hunts
  const remembered={...remember(hq),id:9001,kind:'barracks'};
  g.memories[1].push(remembered);
  c.observedEnemyHQ={id:hq.id,x:hq.x,y:hq.y};
+ for(const sector of g.territories)sector.owner=1;
  c.enemyHQEliminatedAt=80;g.time=120;
  g.visible[1].fill(0);
  const mission=chooseMission(g,c,home);
@@ -59,6 +60,20 @@ test('4.1: cleanup prefers observed production over neutral land and never hunts
  c.mission=undefined;g.memories[1]=[];
  const noHidden=chooseMission(g,c,home);
  assert.notEqual(noHidden?.kind,'hunt','hidden surviving enemy units are not targetable');
+});
+
+test('4.1: known production waits while a neutral frontier is open after HQ loss',()=>{
+ const g=new Simulation(2026,4),c=newCampaign();
+ const home=g.bases.find(b=>b.owner===1&&b.kind==='headquarters');
+ const hq=g.bases.find(b=>b.owner===0&&b.kind==='headquarters');
+ g.memories[1].push({...remember(hq),id:9001,kind:'barracks'});
+ c.observedEnemyHQ={id:hq.id,x:hq.x,y:hq.y};
+ c.enemyHQEliminatedAt=80;g.time=120;
+ g.visible[1].fill(0);
+ const mission=chooseMission(g,c,home);
+ assert.equal(mission.kind,'capture');
+ assert.equal(g.territories[mission.sector].owner,-1);
+ assert.equal(mission.objective,null);
 });
 
 function endgameEconomy(){

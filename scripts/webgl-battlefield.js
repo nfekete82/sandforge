@@ -1,3 +1,5 @@
+import {batchRigidParts,finishKit} from './webgl-field-finish.js';
+import {prepareVehicleLOD} from './webgl-vehicle-lod.js';
 import * as THREE from 'three';
 import {SandforgeProductionGates} from '/webgl-production-gates.js';
 import {SandforgeBuildingCollapse} from '/webgl-building-collapse.js';
@@ -302,7 +304,7 @@ export class SandforgeBattlefield {
   return group;
  }
  async getModel(url){
-  if(!this.models.has(url))this.models.set(url,this.loader.loadAsync(url).catch(e=>{
+  if(!this.models.has(url))this.models.set(url,this.loader.loadAsync(url).then(data=>batchRigidParts(data)).catch(e=>{
    this.models.delete(url);throw e;
   }));
   return this.models.get(url);
@@ -353,7 +355,7 @@ export class SandforgeBattlefield {
    if(materials.has(original))return materials.get(original);
    const material=original.clone();
    if(material.map){
-    material.emissive.setRGB(1,1,1);
+    material.emissive.copy(material.color);
     material.emissiveMap=material.map;
    }else material.emissive.copy(material.color);
    material.emissiveIntensity=.22;
@@ -378,7 +380,7 @@ export class SandforgeBattlefield {
   const gun=model.getObjectByName('Tank_Gun');
   let gunNested=false;
   if(turret&&gun)for(let p=gun.parent;p;p=p.parent)if(p===turret){gunNested=true;break;}
-  entry.tankRig={turret,gun,gunNested,
+  entry.tankRig={turret,gun,gunNested,restPosition:gun?.position.clone(),
    turretRest:turret?.rotation.y??0,gunRest:gun?.rotation.y??0};
   if(entry.kind==='artillery')
    entry.rocketMuzzles=Array.from({length:6},(_,i)=>model.getObjectByName('RocketMuzzle_'+i));
@@ -642,6 +644,24 @@ export class SandforgeBattlefield {
      this.attachBuildingMotion(entry,data);
      if(['factory','barracks','headquarters'].includes(entry.kind))this.productionGates.prepare(entry);
     }
+    // Include late-mounted portal ramps, identification paint and accessories.
+    finishKit(model,this.biome==='desert'&&!this.lite);
+    if(type==='unit'&&['rover','artillery','scout','bomber'].includes(entry.kind))
+     prepareVehicleLOD(model);
+    if(type==='unit'&&HUMAN_INFANTRY_ROLES.includes(entry.kind)){
+     // Orthographic zoom is uniform. Subpixel costume hardware can be
+     // culled together, without touching rig nodes, weapons or markings.
+     const trim=[];
+     model.updateWorldMatrix(true,true);
+     model.traverseVisible(o=>{
+      if(!o.isMesh||o.isSkinnedMesh||o.children.length||o.castShadow||
+       !/Finger|Buckle|Button|Zipper|Seam|Webbing|Thumb|Knuckle|Lace|Strap|Rivet|Pouch|Stitch|Loop|Cuff|Sole|Kneepad|Goggle|WebBelt/i.test(o.name))return;
+      if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere();
+      const diameter=2*o.geometry.boundingSphere.radius*o.matrixWorld.getMaxScaleOnAxis();
+      if(diameter<3)trim.push(o);
+     });
+     entry.uniformTrim=trim;
+    }
     if(type==='unit'&&entry.kind==='scout'){
      // Some player's cached authored GLBs still place the tail pivot beyond
      // the tail fin. Correct old assets at runtime, with no dependence on
@@ -752,7 +772,11 @@ export class SandforgeBattlefield {
   if(type==='building')finishBuildingFacadeShading(placeholder);
   if(unit)attachTeamMarkings(entry,entity.owner,entity.kind,footprint,height);
   if(type==='unit'&&['tank','artillery'].includes(entity.kind))this.installTankRig(entry,placeholder);
-  if(type==='unit'&&entity.kind==='scout')attachScoutRocketPods(entry);
+  if(type==='unit'&&entity.kind==='scout'){
+   attachScoutRocketPods(entry);
+   finishKit(entry.scoutRocketPods);
+  }
+  finishKit(placeholder);
   this.scheduleDetail(entry,entity,type);return entry;
  }
  beginPlacement(kind){
@@ -778,6 +802,7 @@ export class SandforgeBattlefield {
   group.userData.previewOwnedTextures=new Set();
   group.userData.previewSiteValid=true;
   const tint=(root,ownSource=false,opacity=.50)=>{
+   finishKit(root);
    // Cache the same clone for reused paint: a camouflaged hangar otherwise
    // produces hundreds of redundant PBR shader/material instances.
    const clones=new Map();
@@ -786,6 +811,9 @@ export class SandforgeBattlefield {
     const make=mat=>{
      if(clones.has(mat))return clones.get(mat);
      const m=previewServiceMaterial(mat,{opacity});
+     // This overlay is composited after the world and never writes depth.
+     // Keep every ghost part visible even when a previous pass wrote depth.
+     m.depthTest=false;
      // Source materials from procedural factory/airfield service yards own
      // their real PBR maps. Cache those before replacing their material:
      // Material.clone() serializes userData and otherwise yields a fake
@@ -955,6 +983,7 @@ export class SandforgeBattlefield {
     model.position.set(-bounds.getCenter(new THREE.Vector3()).x*scale,
       -bounds.min.y*scale,-bounds.getCenter(new THREE.Vector3()).z*scale);
    }
+   finishKit(model,this.biome==='desert'&&!this.lite);
    if(kind==='airfield')hideOldAirfieldHangar({detail:model});
    if(kind==='barracks'&&!model.userData.sandforgeOriginalPBR)finishBarracksSides(model);
    // The main airfield mesh is a portrait/identity asset only. Its real
@@ -1260,6 +1289,13 @@ export class SandforgeBattlefield {
    entry.node.rotation.y=unitVisualYaw(u.kind,hullAngle);
    if(u.kind==='tank'||u.kind==='artillery')this.orientTankRig(entry,u);
    entry.node.visible=u.owner===0||this.game.canSee(0,u);
+   if(entry.uniformTrim){
+    const show=this.camera.zoom*this.renderer.getPixelRatio()>.65;
+    if(entry.trimVisible!==show){
+     entry.trimVisible=show;
+     for(const mesh of entry.uniformTrim)mesh.visible=show;
+    }
+   }
   }
   for(const [id,e] of this.units)if(!aliveUnits.has(id)){
     const stillPresent=(remainingUnitsById??=new Map(this.game.units.map(u=>[u.id,u]))).get(id);
@@ -1304,7 +1340,7 @@ export class SandforgeBattlefield {
    if(b.hp<=0)continue;
    aliveBases.add(b.id);
    let entry=this.bases.get(b.id);
-   if(!entry){entry=this.spawnNode(b,'building');this.bases.set(b.id,entry);this.grounding.attachBuilding(entry,b);}
+   if(!entry){entry=this.spawnNode(b,'building');this.bases.set(b.id,entry);this.grounding.attachBuilding(entry,b);finishKit(entry.node);}
    if(entry.factionOwner!==b.owner){
     // Authored HQ/Factory team paint is already baked into its PBR texture.
     // Never recolor its original camouflage in the sync tick.
@@ -1358,6 +1394,7 @@ export class SandforgeBattlefield {
    if(!entry.yard){
     entry.yard=createBuildingYard(b.kind,BUILDINGS[b.kind]?.width);
     if(entry.yard){
+     finishKit(entry.yard);
      entry.node.add(entry.yard);
      const decor=entry.yard.getObjectByName('BasePerimeter_'+b.kind);
      if(decor)decor.visible=this.siteDecorEnabled;
@@ -1366,6 +1403,7 @@ export class SandforgeBattlefield {
    if(b.kind==='airfield'){
     if(!entry.airfieldServiceYard){
      entry.airfieldServiceYard=createAirfieldServiceYard(b.owner);entry.node.add(entry.airfieldServiceYard);
+     finishKit(entry.airfieldServiceYard);
      conformAirfieldSurface(entry.airfieldServiceYard,b,(x,z)=>this.heightAt(x,z));
     }
     hideOldAirfieldHangar(entry);
@@ -1558,6 +1596,7 @@ export class SandforgeBattlefield {
    core.position.y=33;core.castShadow=true;node.add(core);
    const halo=new THREE.Mesh(new THREE.TorusGeometry(49,2,6,48),new THREE.MeshBasicMaterial({color:bastionOwnerLight(t.owner),transparent:true,opacity:.75}));
    halo.rotation.x=-Math.PI/2;halo.position.y=5;node.add(halo);
+   finishKit(node);
    const captureBar=createBastionCaptureBar();node.add(captureBar);
    // Midday PBR Bastion has its ORIGINAL capture halo; extra 21 Nov
    // Meshy-era metal-beacon geometry is not part of the restored building.
@@ -1579,17 +1618,33 @@ export class SandforgeBattlefield {
    // Fog must share the actual terrain plane. A raised sheet causes severe
    // screen-space parallax: revealed tiles shift away from their soldiers.
    // Composite the aligned fog last to conceal objects in unseen territory.
-   vertexShader:'uniform float mapSize; varying vec2 fogUv; void main(){fogUv=vec2(position.x/mapSize+.5,position.z/mapSize+.5);vec3 p=position;p.y+=3.0;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}',
+   vertexShader:'uniform float mapSize; varying vec2 fogUv; void main(){fogUv=vec2(position.x/mapSize+.5,position.z/mapSize+.5);vec3 p=position;p.y+=3.0*smoothstep(0.0,0.008,0.5-max(abs(position.x),abs(position.z))/mapSize);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);}',
    // Only real playable terrain receives authoritative fog-of-war; the
    // decorative outer ring contains no units, buildings or discovery data.
    // Covering that ring would hide its mountains and palm groves completely.
-   fragmentShader:'uniform sampler2D fogTex;uniform float mapSize;uniform float fogStep;varying vec2 fogUv;void main(){vec2 uv=clamp(fogUv,vec2(0.001),vec2(0.999));float a=texture2D(fogTex,uv).a;vec2 d=vec2(fogStep*1.6,0.0);float n=max(max(texture2D(fogTex,clamp(uv+d,vec2(0.001),vec2(0.999))).a,texture2D(fogTex,clamp(uv-d,vec2(0.001),vec2(0.999))).a),max(texture2D(fogTex,clamp(uv+d.yx,vec2(0.001),vec2(0.999))).a,texture2D(fogTex,clamp(uv-d.yx,vec2(0.001),vec2(0.999))).a));a=max(a,n*0.44);vec2 beyond=max(max(-fogUv,fogUv-1.0),vec2(0.0));float edge=max(beyond.x,beyond.y);a=max(a,smoothstep(0.0,420.0/mapSize,edge));gl_FragColor=vec4(0.018,0.023,0.026,a);}',
-   transparent:true,depthTest:false,depthWrite:false,side:THREE.DoubleSide
+   fragmentShader:`
+    uniform sampler2D fogTex;
+    uniform float mapSize,fogStep;
+    varying vec2 fogUv;
+    void main(){
+     vec2 uv=clamp(fogUv,vec2(.001),vec2(.999));
+     float a=texture2D(fogTex,uv).a;
+     vec2 d=vec2(fogStep*1.35,0.);
+     // Weighted inward feather. Never reduce the authoritative opacity.
+     vec4 cover=vec4(texture2D(fogTex,uv+d).a,texture2D(fogTex,uv-d).a,
+                     texture2D(fogTex,uv+d.yx).a,texture2D(fogTex,uv-d.yx).a);
+     float n=max(max(cover.x,cover.y),max(cover.z,cover.w));
+     a=max(a,n*.22+dot(cover,vec4(.15)));
+     vec2 beyond=max(max(-fogUv,fogUv-1.0),vec2(0.0));
+     a=max(a,smoothstep(0.0,420.0/mapSize,max(beyond.x,beyond.y)));
+     gl_FragColor=vec4(0.018,0.023,0.026,a);
+    }`,
+   transparent:true,depthTest:false,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true
   });
   // Decorative, non-playable perimeter is always visible. Fog remains
   // fully opaque in undiscovered playable cells and cannot leak enemy data.
   this.fogNodes=this.groundMeshes.map(mesh=>{
-   const layer=new THREE.Mesh(mesh.geometry,mat);layer.frustumCulled=false;
+   const layer=new THREE.Mesh(mesh.geometry,mat);
    layer.renderOrder=990;layer.userData={fogOverlay:true,visualOnly:true};
    this.scene.add(layer);return layer;
   });
@@ -1734,6 +1789,7 @@ export class SandforgeBattlefield {
   this.researchDeck=createSandforgeResearchDeck({
    parent:this.panel,upgrades:UPGRADES,upgradeKinds:UPGRADE_KINDS,
    iconMarkup:researchIconMarkup,
+   hydrateArtwork:root=>hydrateResearchArtworks(root,this.renderer),
    onResearch:kind=>{
     if(this.game.startResearch(0,kind))
      this.message('Forschung begonnen: '+UPGRADES[kind].name);
@@ -2130,8 +2186,8 @@ export class SandforgeBattlefield {
     '</h2><div class="catalog-grid">'+
     cards(unitKinds.filter(k=>UNITS[k].producers.includes(kind)&&UNITS[k].group===group),'unit')+'</div></section>';
   }).join('');
-  const infantryRoster=roster([['headquarters','KOMMANDOZENTRALE · PIONIERE'],
-   ['barracks','KASERNE · INFANTERIE']],'Infanterie');
+  const infantryRoster=roster([['headquarters','PIONIERE'],
+   ['barracks','KASERNE']],'Infanterie');
   const vehicleRoster=roster([['factory','FAHRZEUGFABRIK']],'Fahrzeuge');
   const aircraftRoster=roster([['headquarters','KOMMANDOZENTRALE · AUFKLÄRUNG'],
    ['airfield','FLUGFELD']],'Luftunterstützung');
@@ -2642,7 +2698,8 @@ export class SandforgeBattlefield {
   // must never become visible only because the mini-map was refreshed.
   for(const t of this.game.territories){
    ctx.fillStyle=t.owner===0?colors.blue:t.owner===1?colors.red:'#eed3a0';
-   ctx.beginPath();ctx.arc(t.point.x*scale,t.point.y*scale,3,0,Math.PI*2);ctx.fill();
+   ctx.beginPath();ctx.arc(t.point.x*scale,t.point.y*scale,3.8,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle='#47331f';ctx.lineWidth=1.5;ctx.stroke();
    if(t.progress>0&&t.capturing>=0){
     ctx.lineWidth=2;ctx.strokeStyle=t.capturing===0?'#53f4e2':'#ff7151';
     ctx.beginPath();ctx.arc(t.point.x*scale,t.point.y*scale,6,0,Math.PI*2);ctx.stroke();
@@ -2671,10 +2728,18 @@ export class SandforgeBattlefield {
    ctx.drawImage(this.miniFogCanvas,0,0,width,height);
    ctx.imageSmoothingEnabled=smoothing;
   }
+  // A narrow keyline preserves contrast against both dark fog and sand.
+  for(const b of this.game.bases)if(b.hp>0&&(b.owner===0||this.game.canSee(0,b))){
+   const x=Math.round(b.x*scale),y=Math.round(b.y*scale);
+   ctx.fillStyle='#19282b';ctx.fillRect(x-4,y-4,8,8);
+   ctx.fillStyle=b.owner===0?'#84cbea':'#ef7458';ctx.fillRect(x-3,y-3,6,6);
+  }
   // Friendly units always remain readable on top of the mini-map fog.
   for(const u of this.game.units)if(u.hp>0&&(u.owner===0||this.game.canSee(0,u))){
+   const x=Math.round(u.x*scale),y=Math.round(u.y*scale);
+   ctx.fillStyle='#1a2e33';ctx.fillRect(x-2,y-2,5,5);
    ctx.fillStyle=u.owner===0?'#53f4e2':'#ff7151';
-   ctx.fillRect(u.x*scale-1.3,u.y*scale-1.3,3,3);
+   ctx.fillRect(x-1,y-1,3,3);
   }
   // Player-only impact positions are known from actual damage, not enemy sightings.
   // Keep the classic red beacon above fog and units, even at unexplored edges.
@@ -2701,10 +2766,12 @@ export class SandforgeBattlefield {
   }
   this.miniViewportCorners=corners;
   if(corners.length===4){
-   ctx.strokeStyle='#fff7d8';ctx.lineWidth=1.5;ctx.beginPath();
+   ctx.beginPath();
    ctx.moveTo(corners[0].x,corners[0].y);
    for(const p of corners.slice(1))ctx.lineTo(p.x,p.y);
-   ctx.closePath();ctx.stroke();
+   ctx.closePath();
+   ctx.strokeStyle='#11202494';ctx.lineWidth=3.5;ctx.stroke();
+   ctx.strokeStyle='#fff7d8';ctx.lineWidth=1.6;ctx.stroke();
   }
  }
  /** The ALLE action selects only units physically present in the current

@@ -13,7 +13,7 @@ const count=(root,name)=>{
 test('all major bases get supply crates and visible security lamps; small turrets stay clear',()=>{
  assert.deepEqual(YARD_DECOR_KINDS,[
   'headquarters','barracks','factory','research','silo','interceptor',
-  'airfield','generator'
+  'generator'
  ]);
  for(const kind of YARD_DECOR_KINDS){
   const width=kind==='airfield'?320:kind==='generator'?112:180;
@@ -32,32 +32,36 @@ test('all major bases get supply crates and visible security lamps; small turret
   assert.equal(yard.parent,null);
  }
  assert.equal(createBuildingYard('turret',72),null);
+ assert.equal(createBuildingYard('airfield',320),null);
 });
 
 test('large sites use three batched fence meshes, with wire bracing and an open frontage',()=>{
  for(const kind of ['headquarters','barracks','factory','research','silo','interceptor']){
   const width=220,yard=createBuildingYard(kind,width);
   const site=yard.getObjectByName('BasePerimeter_'+kind);
-  const posts=site.getObjectByName('YardFencePosts');
-  const rails=site.getObjectByName('YardFenceRails');
-  const wires=site.getObjectByName('YardFenceMesh');
-  assert.equal(posts?.isInstancedMesh,true,kind+' has a single batched post draw call');
-  assert.equal(rails?.isInstancedMesh,true,kind+' has a single batched rail draw call');
-  assert.equal(wires?.isInstancedMesh,true,kind+' has a single batched wire draw call');
+  const wire=kind!=='interceptor';
+  const posts=site.getObjectByName(wire?'BarracksWireFencePosts':'YardFencePosts');
+  const rails=site.getObjectByName(wire?'BarracksWireFenceStrands':'YardFenceRails');
+  const wires=site.getObjectByName(wire?'BarracksWireFenceBarbs':'YardFenceMesh');
+  for(const part of [posts,rails,wires])assert.ok(part.isInstancedMesh,kind);
   assert.equal(posts.count,site.userData.fencePosts);
-  assert.equal(rails.count,site.userData.fenceRails);
-  assert.equal(wires.count,site.userData.fenceWires);
   assert.ok(posts.count>=12&&rails.count>=posts.count);
   assert.ok(wires.count>=2*posts.count-4);
-  // No fence sections span the positive-Z doorway/spawn passage.
+  if(wire){
+   assert.equal(site.userData.fenceRails,0);
+   assert.equal(rails.count+wires.count,site.userData.fenceWires);
+  }else{
+   assert.equal(rails.count,site.userData.fenceRails);
+   assert.equal(wires.count,site.userData.fenceWires);
+  }
   const matrix=posts.matrix.clone();
+  const bounds=site.userData[kind+'FenceBounds'];
+  const front=bounds?.front??width*.28;
+  const clearance=bounds?.gateHalf??width*.23;
   for(let i=0;i<posts.count;i++){
    posts.getMatrixAt(i,matrix);
-   assert.ok(matrix.elements[14]<=width*.28+.001);
-   if(matrix.elements[14]>width*.25){
-    assert.ok(Math.abs(matrix.elements[12])>=width*.64,
-     'front posts must remain on the two side flanks, not across the door');
-   }
+   assert.ok(matrix.elements[14]<=front+.001);
+   if(matrix.elements[14]>front-.001)assert.ok(Math.abs(matrix.elements[12])>=clearance-.001);
   }
   const before=posts.geometry;
   disposeBuildingYard(yard);
@@ -67,8 +71,10 @@ test('large sites use three batched fence meshes, with wire bracing and an open 
  }
  for(const kind of ['airfield','generator']){
   const site=createBuildingYard(kind,kind==='airfield'?320:112);
+  if(kind==='airfield'){assert.equal(site,null);continue;}
+  assert.equal(count(site,'BarracksWireFencePosts'),1);
   assert.equal(count(site,'YardFencePosts'),0,
-   'runway and small energy-core work areas must remain open');
+   'energy-core work areas use wire with an open entrance');
   assert.equal(count(site,'YardFenceRails'),0);
   assert.equal(count(site,'YardFenceMesh'),0);
   disposeBuildingYard(site);
@@ -101,15 +107,16 @@ test('yard remains presentation-only, built once, with existing safe teardown an
 });
 
 
-test('site dressing does not cast shadow or participate in recursive selection raycasts',()=>{
+test('only large props cast shadows and no dressing participates in recursive selection raycasts',()=>{
  const yard=createBuildingYard('headquarters',225);
  const decor=yard.getObjectByName('BasePerimeter_headquarters');
  let checked=0;
  decor.traverse(object=>{
   if(!object.isMesh)return;
   checked++;
-  assert.equal(object.castShadow,false,object.name);
-  assert.equal(object.receiveShadow,false,object.name);
+  const large=/^(CrateBody|CrateLid|SupplyPallet|BarrelShell|LampPost|LampHead)$/.test(object.name);
+  assert.equal(object.castShadow,large,object.name);
+  assert.equal(object.receiveShadow,large,object.name);
   // A cast ray from the top should never select the decorative mesh.
   const raycastCalls=[];
   object.raycast({ray:{}},raycastCalls);

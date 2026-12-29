@@ -8,6 +8,14 @@ import {RecordedSoundtrack} from './recorded-soundtrack.js';
 import {unitSpec} from './catalog.js';
 import {ENGINE_KINDS,ENGINE_PROFILES,measuredEngineSpeed,vehicleSoundMix,engineAudibleGain,engineAudibleRadius,type EngineKind} from './vehicle-soundscape.js';
 
+// Same projected stereo field for a weapon and its impact. Smooth gain
+// near the listener and high-frequency rolloff at the edge of the view.
+export function fieldAcoustics(screenX:number,width:number,range:number){
+ const d=clamp(range,0,1);
+ return {pan:.82*Math.sin(Math.PI*clamp(screenX/Math.max(1,width)-.5,-.5,.5)),
+  gain:.94/(1+4*d*d)*(1-.73*d),brightness:1-.51*d};
+}
+
 interface EngineVoice {
   gain:GainNode;pan:StereoPannerNode;engine:OscillatorNode;harmonic:OscillatorNode;
   noise:GainNode;pulseDepth:GainNode;previousMotion:number;
@@ -337,20 +345,23 @@ export class Soundscape {
     const a=this.context;if(!a||!this.master||!this.noise||!this.enabled||this.volume<=0||a.state!=='running'||!this.room())return;
     const source=a.createBufferSource(),filter=a.createBiquadFilter(),gain=a.createGain(),pan=a.createStereoPanner();
     source.buffer=this.noise;filter.type=type;filter.frequency.value=filterHz;
-    const screen=r.screen(p),attenuation=clamp(1-distance(p,r.camera)/(Math.max(r.width,r.height)/r.camera.zoom),.15,1);
-    pan.pan.value=clamp((screen.x/r.width-.5)*1.5,-.8,.8);
-    gain.gain.setValueAtTime(level*attenuation,a.currentTime);gain.gain.exponentialRampToValueAtTime(.0001,a.currentTime+duration);
+    const field=fieldAcoustics(r.screen(p).x,r.width,distance(p,r.camera)*r.camera.zoom/Math.max(1,r.width,r.height));
+    pan.pan.value=field.pan;
+    if(type!=='highpass')filter.frequency.value=filterHz*field.brightness;
+    gain.gain.setValueAtTime(.0001,a.currentTime);
+    gain.gain.linearRampToValueAtTime(level*field.gain,a.currentTime+.002);gain.gain.exponentialRampToValueAtTime(.0001,a.currentTime+duration);
     source.connect(filter);filter.connect(gain);gain.connect(pan);pan.connect(this.effects??this.master);
     this.track(source,[source,filter,gain,pan]);source.start(a.currentTime,(a.currentTime*.37)%2);source.stop(a.currentTime+duration+.01);
   }
   private weapon(kind:Weapon,p:Point,r:Renderer):boolean{
     const a=this.context;if(!a||!this.master||!this.noise||!this.room())return false;
     const profile=WEAPON_SOUNDS[kind],at=a.currentTime,screen=r.screen(p);
-    const attenuation=clamp(1-distance(p,r.camera)/(Math.max(r.width,r.height)/r.camera.zoom),.04,1);
+    const field=fieldAcoustics(screen.x,r.width,distance(p,r.camera)*r.camera.zoom/Math.max(1,r.width,r.height));
+    const attenuation=field.gain;
     const source=a.createBufferSource(),high=a.createBiquadFilter(),low=a.createBiquadFilter(),envelope=a.createGain(),pan=a.createStereoPanner();
-    source.buffer=this.noise;high.type='highpass';high.frequency.value=profile.high;high.Q.value=.6;low.type='lowpass';low.frequency.value=profile.low;low.Q.value=.5;
+    source.buffer=this.noise;high.type='highpass';high.frequency.value=profile.high;high.Q.value=.6;low.type='lowpass';low.frequency.value=Math.max(profile.high*1.25,profile.low*field.brightness);low.Q.value=.5;
     envelope.gain.setValueAtTime(.0001,at);envelope.gain.linearRampToValueAtTime(profile.level*attenuation,at+.0015);envelope.gain.exponentialRampToValueAtTime(.0001,at+profile.duration);
-    pan.pan.value=clamp((screen.x/r.width-.5)*1.5,-.85,.85);
+    pan.pan.value=field.pan;
     source.connect(high);high.connect(low);low.connect(envelope);envelope.connect(pan);pan.connect(this.effects??this.master);
     // A very short mechanical/body transient sits under the filtered crack, never a pitched laser tail.
     const body=a.createOscillator(),bodyGain=a.createGain();body.type='triangle';body.frequency.setValueAtTime(profile.bass*1.5,at);body.frequency.exponentialRampToValueAtTime(profile.bass*.55,at+.045);
@@ -423,7 +434,8 @@ export class Soundscape {
         !g.canSee(0,missile.from))continue;
       const screen=r.screen(missile.from);
       if(screen.x<0||screen.x>r.width||screen.y<0||screen.y>r.height)continue;
-      const kind=missile.type==='bomb'?'bomb':'rocket';
+      const kind=missile.type==='bomb'?'bomb':
+        g.units.find(u=>u.id===missile.source)?.kind==='tank'?'cannon':'rocket';
       if(this.weapon(kind,missile.from,r)){
         this.played.shots++;this.played[kind]++;
       }

@@ -241,8 +241,11 @@ export function createLandscapeMeshes({scene,size,heightAt,roads=[],ridges=[],pl
     const fractures=.89+.12*Math.sin(phase*.88+offset*5.5)+
       .06*Math.sin(phase*2.47-offset*9.4)+
       .038*Math.cos(phase*4.6+offset*17.2);
-    const height=ridge.height*1.27*silhouette[j]*ridgeRoll*fractures*
-      edgeTaper*passTaper*padTaper;
+    // Soften the rare spikes where erosion and ridge modulation peak
+    // together. Keep the cliff silhouette below 130% of the authored rise.
+    const relief=1.27*silhouette[j]*ridgeRoll*fractures;
+    const crest=relief<=1.2?relief:1.2+.1*Math.tanh((relief-1.2)*10);
+    const height=ridge.height*crest*edgeTaper*passTaper*padTaper;
     const position=point(x,z,.16+Math.max(0,height));
     if(lastPoint)faceArc+=Math.hypot(
       position[0]-lastPoint[0],position[1]-lastPoint[1],

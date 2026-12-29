@@ -100,6 +100,7 @@ export function tintFactionMaterials(root,owner,kind,type){
     // carries real sand/olive paint. Do not overwrite 94% of that texture
     // with the generic world-space patch shader.
     if(type==='building'&&mat.metalness<.9&&
+       !(mat.map&&mat.normalMap&&mat.roughnessMap)&&
        !mat.userData?.sandforgeColorMapCamo&&
        !mat.userData?.sandforgeAuthoredMetal&&
        !(mat.emissiveIntensity>.29&&mat.emissive?.getHex?.()!==0))

@@ -378,7 +378,10 @@ function addSiteDecor(root,kind,width){
  */
 export const CAMO_NET_DETAIL_VERSION='limited-rear-side-camo-mesh-v1';
 export const CAMO_NET_BUILDING_KINDS=Object.freeze(['headquarters','barracks','research']);
+// Preserve the mesh weave, open gaps and vertex tint with shared cloth relief.
+const cloth=barracksPropMaterial('linen');
 const netPaint=new THREE.MeshStandardMaterial({
+ map:cloth.map,normalMap:cloth.normalMap,roughnessMap:cloth.roughnessMap,
  color:'#e2ddce',vertexColors:true,roughness:1,metalness:0,
  side:THREE.DoubleSide,transparent:true,opacity:.83,depthWrite:false
 });

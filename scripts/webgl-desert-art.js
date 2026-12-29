@@ -38,7 +38,7 @@ export function cinematicSandSample({x,z,size,seed,profile='mixed',slope=0,heigh
  const strata=rock*(.65+.35*ridge);
  // Broad dune shade, with calm hollows and less noisy texture-wide contrast.
  // This is visual-only; actual terrain slope/height stays authoritative.
- const shade=.955+.068*dune+.013*wind;
+ const shade=Math.min(1.03,.955+.068*dune+.013*wind);
  const sediment=wadi.strength*(.59+.09*Math.sin(x*.045-z*.071));
  return {dune,shade,rock,strata,wadi:clamp(sediment),wind};
 }

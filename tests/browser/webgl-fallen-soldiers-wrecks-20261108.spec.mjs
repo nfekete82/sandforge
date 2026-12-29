@@ -29,6 +29,8 @@ test('a dead soldier lies as its real 3D model; burned wrecks and crashes are te
    noBox:!corpse?.children.some(c=>c.isMesh&&c.geometry?.type==='PlaneGeometry')
   };
   field.presentation.stepRemnants(6.1,true);
+  death.stillVisible=corpse===v.scene.getObjectByName('fallen-soldier-infantry-'+unit.id);
+  field.presentation.stepRemnants(2.91,true);
   death.cleaned=!v.scene.getObjectByName('fallen-soldier-infantry-'+unit.id);
   death.remainsAfter=field.presentation.remnants.length;
 
@@ -58,16 +60,22 @@ test('a dead soldier lies as its real 3D model; burned wrecks and crashes are te
   wreck.usesPlaceholderGeometry=Boolean(effects.crashFuselage||effects.crashWing);
   wreck.crashing=effects.crashes.length;
   effects.updateAircraftCrashes(1.5);
+  wreck.airborne=effects.crashes.length;
+  effects.updateAircraftCrashes(.61);
   wreck.crashesAfterImpact=effects.crashes.length;
   wreck.afterHelicopter=effects.wrecks.length;
   effects.update(22,true,0);
+  wreck.at22=effects.wrecks.length;
+  effects.update(5.1,true,0);
+  wreck.at27=effects.wrecks.length;
+  effects.update(8,true,0);
   wreck.afterLifetime=effects.wrecks.length;
   wreck.hullAfter=effects.wreckHull.count;
   return {death,wreck};
  });
  expect(result.death).toMatchObject({
   created:true,kind:true,realModel:true,liesOnSide:true,
-  aliveStillInField:false,cleaned:true,remainsAfter:0,noBox:true
+  aliveStillInField:false,stillVisible:true,cleaned:true,remainsAfter:0,noBox:true
  });
  expect(result.wreck.after).toBe(result.wreck.before+1);
  expect(result.wreck.hullType).toBe('CylinderGeometry');
@@ -77,6 +85,9 @@ test('a dead soldier lies as its real 3D model; burned wrecks and crashes are te
  expect(result.wreck.crashing).toBeGreaterThan(0);
  expect(result.wreck.realCrash).toBe(true);
  expect(result.wreck.usesPlaceholderGeometry).toBe(false);
+ expect(result.wreck.airborne).toBe(1);
+ expect(result.wreck.at22).toBe(2);
+ expect(result.wreck.at27).toBe(1);
  expect(result.wreck.crashesAfterImpact).toBe(0);
  expect(result.wreck.afterHelicopter).toBe(result.wreck.after+1);
  expect(result.wreck.afterLifetime).toBe(0);

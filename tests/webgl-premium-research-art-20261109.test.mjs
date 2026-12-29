@@ -57,7 +57,8 @@ test('research center and missile silo use full-size detailed industrial 3D mesh
   assert.ok(parts.some(item=>item.material.emissiveIntensity>.1),
    kind+' has subtle faction accents');
   const bounds=new THREE.Box3().setFromObject(root);
-  assert.ok(bounds.max.y>95,kind+' has a recognizable multilayered silhouette');
+  if(kind==='silo')assert.ok(Math.abs(bounds.max.y-53.2)<.001,'closed silo stays flush with the protective cover');
+  else assert.ok(bounds.max.y>95,kind+' has a recognizable multilayered silhouette');
   dispose(root);
  }
 });

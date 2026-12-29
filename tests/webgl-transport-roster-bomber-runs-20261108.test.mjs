@@ -9,7 +9,9 @@ import {visualUnitScale} from '../scripts/webgl-scale.js';
 import {selectedTransportManifest} from '../scripts/webgl-transport-controls.js';
 
 const sim=()=>{const g=new Simulation(2074,4);g.aiClock=1e8;
- g.units=[];g.bases=[];g.world.blocked.fill(0);g.world.opaque.fill(0);
+ g.units=[];g.bases=[];
+ // Isolated skirmish with neither side having established a base.
+ g.hadBuildings=[false,false];g.world.blocked.fill(0);g.world.opaque.fill(0);
  g.status='playing';g.paused=false;g.tactical.plan=()=>{};
  // Keep one remote enemy alive so eliminationOutcome does not end this isolated 20 Hz test.
  const observer=g.spawn(1,{x:300,y:300},'infantry');g.stop([observer.id],true);
@@ -116,7 +118,7 @@ test('HUD delegates per-passenger buttons and keeps U for all; WebGL renders bom
  assert.match(battlefield,/data-passenger-id/);
  assert.match(battlefield,/this\.unloadPassenger\(Number\(button\.dataset\.carrierId\),Number\(button\.dataset\.passengerId\)\)/);
  assert.match(battlefield,/this\.game\.transports\.unload\(carrier\.id,point,passenger\.id\)/);
- assert.match(hud,/ALLE AUSLADEN/);
+ assert.match(battlefield,/data-action="unload" title="Alle Passagiere ausladen \(U\)">AUSLADEN/);
  assert.match(vfx,/this\.updateFallingBombs\(active,subTick\)/);
  assert.match(vfx,/missile\.type==='bomb'/);
 });

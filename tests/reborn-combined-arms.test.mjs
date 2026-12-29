@@ -2,16 +2,25 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {Simulation} from '../dist/src/reborn/simulation.js';
-import {UNITS,BUILDINGS,canAttack} from '../dist/src/reborn/catalog.js';
+import {UNITS,BUILDINGS,canAttack,weaponDamage} from '../dist/src/reborn/catalog.js';
 import {RULES,distance} from '../dist/src/reborn/config.js';
 const advance=(g,s,dt=.05)=>{for(let i=0;i<Math.round(s/dt);i++)g.step(dt);};
 const peaceful=()=>{const g=new Simulation();g.aiClock=-1e8;g.units=[];return g;};
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`);
 
-test('combined: heavy infantry defeats four simultaneous riflemen with more than half health remaining',()=>{
+test('combined: four riflemen force a close fight after the two-volley infantry balance change',()=>{
  for(const owner of [0,1]){
   const g=peaceful(),heavy=g.spawn(owner,{x:1900,y:2100},'heavy');for(let i=0;i<4;i++)g.spawn(1-owner,{x:2040+i*5,y:2060+i*28});g.updateVision();advance(g,12);
-  assert.equal(g.units.filter(u=>u.owner!==owner).length,0);assert.ok(heavy.hp>UNITS.heavy.hp*.5);assert.equal(UNITS.heavy.cost,250);
+  assert.equal(g.units.filter(u=>u.owner!==owner).length,0);
+  // 3a272ead changed the landed burst from 120 to 90 against infantry.
+  // Check the whole exchange, including the last surviving soldier's HP.
+  assert.equal(weaponDamage(heavy,{kind:'infantry'}),90);
+  assert.equal(weaponDamage(heavy,{kind:'factory',queue:[]}),54);
+  assert.equal(weaponDamage(heavy,{kind:'tank'}),24);
+  assert.equal(heavy.xp,120);
+  near(heavy.hp,70/3);
+  assert.equal(UNITS.heavy.cost,300);
+  assert.equal(UNITS.heavy.hp,420);
  }
 });
 
@@ -40,6 +49,7 @@ test('transport: boarding rejects enemies, vehicles and a second carrier; stop i
 
 test('transport: passengers do not fight or enter spatial capture/vision queries; carrier destruction removes them exactly once',()=>{
  const g=peaceful(),h=g.spawn(0,{x:1900,y:2100},'scout'),troops=passengers(g,h,4);g.transports.board(h.id,troops.map(u=>u.id));advance(g,7);
+ g.stop([h.id],true);h.rocketAmmo=0;
  assert.ok(troops.every(u=>!g.spatial.query(h,200).includes(u)),'carried soldiers are absent from combat and capture queries');
  const enemy=g.spawn(1,{x:h.x+100,y:h.y});enemy.cooldown=100;const before=enemy.hp;g.updateVision();advance(g,1);assert.equal(enemy.hp,before,'no offensive passenger or transporter shooting');
  h.hp=0;g.step();assert.ok(troops.every(u=>u.hp<=0));assert.ok(!g.units.some(u=>u.carrier));assert.equal(g.count(0),0);g.step();assert.equal(g.count(0),0);
@@ -107,9 +117,22 @@ test('combined strategic air: a rich army with a known military target eventuall
 });
 
 
-test('transport: defensive machine-gun bursts answer a real attack, without autonomous hunting',()=>{
- const g=peaceful(),h=g.spawn(0,{x:1900,y:2100},'scout'),enemy=g.spawn(1,{x:2060,y:2100});g.updateVision();g.stop([enemy.id],false);enemy.cooldown=100;advance(g,1);assert.equal(enemy.hp,100);
- enemy.cooldown=0;advance(g,.3);assert.ok(h.hp<UNITS.scout.hp);assert.equal(enemy.hp,100-UNITS.scout.damage);const shots=g.shots.filter(s=>s.source===h.id);assert.equal(shots.length,3);assert.ok(shots.every(s=>s.weapon==='rifle'));
+test('transport: a held helicopter without rockets uses its machine gun to answer a real attack, without autonomous hunting',()=>{
+ const g=peaceful(),h=g.spawn(0,{x:1900,y:2100},'scout'),enemy=g.spawn(1,{x:2060,y:2100});g.updateVision();g.stop([enemy.id],false);g.stop([h.id],true);h.rocketAmmo=0;enemy.cooldown=100;advance(g,1);assert.equal(enemy.hp,100);
+ enemy.cooldown=0;advance(g,.3);assert.ok(h.hp<UNITS.scout.hp);assert.equal(enemy.hp,100-UNITS.scout.damage);const shots=g.shots.filter(s=>s.source===h.id);assert.equal(shots.length,1);assert.equal(shots[0].weapon,'machinegun');assert.equal(shots[0].hit,true);
+});
+
+test('transport: a free helicopter fires both weapons without chasing nearby infantry',()=>{
+ const g=peaceful(),h=g.spawn(0,{x:1900,y:2100},'scout'),enemy=g.spawn(1,{x:2060,y:2100});
+ g.updateVision();g.stop([enemy.id],false);enemy.cooldown=100;
+ const ammo=h.rocketAmmo;
+ advance(g,.1);
+ const shots=g.shots.filter(s=>s.source===h.id);
+ assert.ok(shots.some(s=>s.weapon==='machinegun'&&s.hit));
+ assert.equal(h.rocketAmmo,ammo-1);
+ assert.ok(g.missiles.some(m=>m.source===h.id&&m.type==='scoutRocket'));
+ assert.equal(h.orders.length,0);
+ assert.equal(h.pursuitOrigin,undefined);
 });
 
 test('combined recovery: wounded infantry physically retreat, save their recovery state, heal and become available again',()=>{

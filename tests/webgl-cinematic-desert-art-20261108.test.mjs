@@ -37,7 +37,7 @@ test('dry-wash pebbles are deterministic, batched, clickable-through and strictl
  const first=addDesertWashStones(options);
  assert.ok(first?.isInstancedMesh);
  assert.equal(first.name,'visual-desert-dry-wash-pebbles');
- assert.equal(first.count,480);
+ assert.equal(first.count,60);
  assert.equal(first.userData.nonPlayable,true);
  assert.equal(first.castShadow,false);
  assert.equal(first.raycast.toString(),'()=>{}');
@@ -60,7 +60,7 @@ test('dry-wash pebbles are deterministic, batched, clickable-through and strictl
   assert.ok(Math.abs(mat2.elements[14]-(positions[i][1]-size/2))<.001);
  }
  const lite=addDesertWashStones({...options,scene:{add(){}},lowQuality:true});
- assert.equal(lite.count,140,'bounded lite mode');
+ assert.equal(lite.count,25,'bounded lite mode');
  assert.equal(addDesertWashStones({...options,world:{...world,generated:{}}}),null);
 });
 
@@ -88,7 +88,8 @@ test('reference-inspired shader palette and cliffs only affect render assets and
  assert.match(src,/cinematicSandSample\(\{x,z,size,seed,profile:terrain\.battlefield\.profile,slope,height:h\}\)/);
  assert.match(src,/addDesertWashStones\(\{scene,world,size,seed,heightAt,/);
  assert.match(src,/sandstone-strata-v1\.png/);
- assert.match(src,/const rings=\[1\.02,\.985,\.94,\.88,\.82,\.75,\.67,\.56,\.41\]/);
+ assert.match(src,/const detail=buildGeologicalMesaSurface\(\{\s*outline:poly,peak,heightAt,half,id,seed/);
+ assert.match(src,/vertices\.push\(\.\.\.detail\.positions\);\s*colors\.push\(\.\.\.detail\.colors\);\s*uv\.push\(\.\.\.detail\.uv\)/);
  assert.match(src,/textureScale:spacious\?2200:1500,hardVoid:spacious/);
  assert.match(cliff,/visual-inland-palm-grove/);
  assert.match(build,/cpSync\('scripts\/webgl-desert-art\.js','dist\/webgl-desert-art\.js'\)/);

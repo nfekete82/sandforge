@@ -21,7 +21,7 @@ test('modern 4-bastion desert: no scattered boulders and uncluttered build space
  assert.ok(env.includes('const debrisLimit=modernDesert?(this.lowQuality?22:40)'));
  assert.ok(env.includes('const rubblePerRuin=modernDesert?(this.lowQuality?2:3)'));
  assert.ok(oasis.includes('const stoneCount=this.game.world.mapVersion>=23?4:16'));
- assert.match(preview,/if\(terrain\.battlefield&&terrain\.mesas\.length\)addBattlefieldRocks\(materials\[0\]\)/);
+ assert.match(preview,/if\(terrain\.battlefield&&terrain\.mesas\.length&&\s*!\(biome==='desert'&&desertRegion\?\.id==='desert-strike'\)\)\s*addBattlefieldRocks\(materials\[0\]\)/);
  for(const seed of [2988452066,3610769721]){
   const g=Simulation.campaign(seed,23);
   const original=g.world.generated.mesas.length;
@@ -108,8 +108,8 @@ test('modern-only rendering, tighter photographic repeat and unchanged GLB/build
  const prev=readFileSync('scripts/webgl-preview.js','utf8');
  const sand=readFileSync('scripts/webgl-sand-pbr.js','utf8');
  const build=readFileSync('scripts/build.mjs','utf8');
- assert.match(prev,/x\/\(spacious&&biome==='desert'\?900:spacious\?2200:1500\)/);
- assert.match(prev,/z\/\(spacious&&biome==='desert'\?900:spacious\?2200:1500\)/);
+ assert.match(prev,/const uvSpan=desertRegion\?\.uvMeters\?\?\(spacious&&biome==='desert'\?900:spacious\?2200:1500\)/);
+ assert.match(prev,/uv\[k\*2\]=x\/uvSpan;\s*uv\[k\*2\+1\]=z\/uvSpan/);
  assert.match(prev,/if\(biome==='desert'&&terrain\.battlefield\)/);
  assert.match(sand,/installDesertSurfaceDetail\(material,renderer\)/);
  assert.match(build,/cpSync\('scripts\/webgl-sand-surface-detail\.js','dist\/webgl-sand-surface-detail\.js'\)/);

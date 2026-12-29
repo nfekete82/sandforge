@@ -42,11 +42,12 @@ test('Meshy now becomes the real player and enemy factory with a removable 3D sh
   }
  }finally{rmSync(output,{recursive:true,force:true});}
 });
-test('the actual game now selects real Meshy shutter GLBs and keeps procedural backup',()=>{
+test('production uses the local sawtooth factory and the viewer retains both paths',()=>{
  const build=readFileSync('scripts/build.mjs','utf8');
  const battle=readFileSync('scripts/webgl-battlefield.js','utf8');
  const viewer=readFileSync('scripts/webgl-meshy-factory-viewer.js','utf8');
- assert.match(build,/prepare-meshy-factory\.mjs/);
+ assert.match(build,/execFileSync\(process\.execPath,\['scripts\/generate-factory-pbr\.mjs'\]/);
+ assert.doesNotMatch(build,/prepare-meshy-factory\.mjs/);
  assert.match(build,/factory-meshy-source\.glb.*force:true/);
  assert.match(battle,/SF_Factory_Meshy_ProductionRig/);
  assert.match(battle,/paintMeshyFactoryTeam/);

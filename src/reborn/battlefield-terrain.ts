@@ -232,9 +232,24 @@ export function battlefieldHeightAt(t:BattlefieldTerrain,x:number,y:number):numb
  const n=t.segments+1,k=j*n+i,a=t.heights[k],b=t.heights[k+1],c=t.heights[k+n],d=t.heights[k+n+1];
  return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);
 }
+// A generated heightfield is immutable once published. The slope on
+// each triangle is constant. Cache its exact double-precision value on
+// demand so repeated wheel samples need no additional square roots.
+const triangleSlopes=new WeakMap<BattlefieldTerrain,Float64Array>();
 export function battlefieldSlopeAt(t:BattlefieldTerrain,x:number,y:number):number{
  const gx=Math.max(0,Math.min(t.segments-1e-7,x/t.size*t.segments)),gy=Math.max(0,Math.min(t.segments-1e-7,y/t.size*t.segments));
  const i=Math.floor(gx),j=Math.floor(gy),n=t.segments+1,k=j*n+i,h=t.heights,step=t.size/t.segments;
- return gx-i+gy-j<=1?Math.hypot(h[k+1]-h[k],h[k+n]-h[k])/step:
+ const first=gx-i+gy-j<=1;
+ const slot=2*(j*t.segments+i)+(first?0:1);
+ let cache=triangleSlopes.get(t);
+ if(!cache){
+  cache=new Float64Array(2*t.segments*t.segments);
+  cache.fill(-1);
+  triangleSlopes.set(t,cache);
+ }
+ if(cache[slot]>=0)return cache[slot];
+ const result=first?Math.hypot(h[k+1]-h[k],h[k+n]-h[k])/step:
   Math.hypot(h[k+n+1]-h[k+n],h[k+n+1]-h[k+1])/step;
+ cache[slot]=result;
+ return result;
 }

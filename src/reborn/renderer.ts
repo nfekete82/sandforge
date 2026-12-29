@@ -11,7 +11,7 @@ import {captureSeconds} from './territory-warfare.js';
 import { BUILDINGS, UNITS, buildingSpec, unitSpec, type BuildingKind, type UnitKind } from './catalog.js';
 import { UnitPresentation, unitVisualLift } from './unit-presentation.js';
 import {angleDifference} from './sprite-animator.js';
-import { BuildingPresentation } from './building-presentation.js';
+import { BuildingPresentation, classicBuildingKinds } from './building-presentation.js';
 import {buildingArtWidth,bastionArtWidth,unitArtScale} from './visual-scale.js';
 import {rosterImageRect,ROSTER_IMAGE_WIDTH,ROSTER_IMAGE_HEIGHT} from './portrait-layout.js';
 import { TERRAIN_FRAMES, TERRAIN_PLACEMENTS } from './terrain-art.js';
@@ -93,7 +93,7 @@ export class Renderer {
     const [cliffs]=await Promise.all([this.sprite(ASSETS.cliffs),this.terrain.decode(),this.units.load(),this.structures.load(),this.propAtlas.load(),this.sand.decode(),this.sandstone.decode(),...Object.values(this.groundSprites).map(image=>image.decode())]);
     const infantry=this.units.asset('infantry'),frame=infantry.data.frames[0];
     this.infantry={image:infantry.image,x:frame.x,y:frame.y,w:frame.w,h:frame.h};
-    for(const kind of Object.keys(BUILDINGS) as BuildingKind[]){this.buildings[kind]=this.structures.sprite(kind,0);this.redBuildings[kind]=this.structures.sprite(kind,1);}
+    for(const kind of classicBuildingKinds){this.buildings[kind]=this.structures.sprite(kind,0);this.redBuildings[kind]=this.structures.sprite(kind,1);}
     this.headquarters=this.buildings.headquarters;
     this.bastions={blue:this.structures.sprite('bastion',0),red:this.structures.sprite('bastion',1),neutral:this.structures.sprite('bastion',-1)};
     this.cliffs=TERRAIN_FRAMES.map(frame=>({...frame,image:cliffs.image}));
@@ -110,6 +110,14 @@ export class Renderer {
     this.prepareTerrain();
     const sites=[...this.game.territories.map(t=>t.point),...this.game.bases.filter(b=>b.kind==='headquarters'),...this.game.startRegions.map(r=>r.center)];
     this.groundDetails=createGroundDetails(this.game.world,sites);
+    // Keep the blocked ground readable with the existing desert rock art.
+    // The map still owns the original collision footprints and save data.
+    for(const ruin of this.game.world.generated?.ruins??[]){
+      this.groundDetails.push({
+        kind:'rock',x:ruin.x,y:ruin.y,rotation:ruin.rotation,
+        radius:Math.max(ruin.width/3.7,ruin.depth/2.4),variant:ruin.variant
+      });
+    }
     paintGroundDetails(this.terrainSurface.getContext('2d')!,this.groundDetails,this.groundTextures);
     this.palms.reset(this.groundDetails,this.game);
     const mini=this.miniTerrain.getContext('2d',{willReadFrequently:true})!;mini.drawImage(this.terrainSurface,0,0,224,224);mini.save();mini.scale(224/this.game.world.size,224/this.game.world.size);this.paintCliffs(mini);mini.restore();

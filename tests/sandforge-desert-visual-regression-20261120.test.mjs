@@ -6,15 +6,15 @@ import '../scripts/webgl-desert-maps.js';
 import {planDesertWaterways,desertWaterExclusion} from '../scripts/webgl-desert-water-plan.js';
 import {planDesertEcoregion} from '../scripts/webgl-desert-ecoregion-plan.js';
 
-test('Bunker accepts a right-click base ray hit and filters allied living infantry',()=>{
+test('Bunker accepts a right-click geometry hit and filters allied living infantry',()=>{
  const ui=readFileSync('scripts/webgl-battlefield.js','utf8');
- assert.match(ui,/hit\?\.type==='base'&&hit\.entity\.kind==='bunker'/);
- assert.match(ui,/hit\.entity\.owner===0&&hit\.entity\.hp>0/);
+ assert.match(ui,/const bunker=this\.bunkerAtPointer\(event\)/);
+ assert.match(ui,/b\.kind==='bunker'&&b\.owner===0&&\s*b\.hp>0&&b\.buildRemaining<=0&&this\.bases\.get\(b\.id\)\?\.node\.visible/);
  assert.match(ui,/!u\.carrier&&u\.hp>0&&UNITS\[u\.kind\]\.group==='Infanterie'/);
  assert.match(ui,/this\.game\.boardBunker\(bunker\.id,ids\)/);
  assert.doesNotMatch(ui,/hit\?\.type==='building'&&hit\.entity\.kind==='bunker'/);
 });
-test('All four desert maps suppress decorative FoW glows, NOT true visibility',()=>{
+test('All six desert maps suppress decorative FoW glows, NOT true visibility',()=>{
  const a=readFileSync('scripts/webgl-atmosphere-3d.js','utf8');
  const preview=readFileSync('scripts/webgl-preview.js','utf8');
  assert.match(preview,/showFrontierClouds:!\(desertRegion&&spacious\)/);
@@ -23,12 +23,12 @@ test('All four desert maps suppress decorative FoW glows, NOT true visibility',(
  assert.match(preview,/battlefield\.fogAtmosphere=atmosphere/);
  assert.match(preview,/atmosphere\.setFogEnabled\(battlefield\.fogEnabled\)/);
 });
-test('Broken Empire has its own charcoal/red slate mountain palette without touching collisions',()=>{
+test('Broken Empire has its own burnt sandstone mountain palette without touching collisions',()=>{
  const preview=readFileSync('scripts/webgl-preview.js','utf8');
  assert.match(preview,/buildGeologicalMesaSurface/);
  const geology=readFileSync('scripts/webgl-authentic-canyon-geology.js','utf8');
- assert.match(geology,/#82534f/);
- assert.match(geology,/#34343a/);
+ assert.match(geology,/#aa8061/);
+ assert.match(geology,/#654936/);
  assert.match(preview,/applyRockMineralVeins\(mat/);
  assert.match(preview,/mesh\.name='physical-battlefield-rocks'/);
  assert.match(preview,/const geometry=new THREE\.BufferGeometry\(\)/);

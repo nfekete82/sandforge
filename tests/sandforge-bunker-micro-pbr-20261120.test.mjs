@@ -4,19 +4,43 @@ import * as THREE from 'three';
 import {readFileSync} from 'node:fs';
 import {BUILDINGS} from '../dist/src/reborn/catalog.js';
 import {createDefensiveBunker} from '../scripts/webgl-strategic-buildings.js';
-import {FORTIFIED_BUNKER_REVISION,BUNKER_VISUAL_PORT_COUNT,updateBunkerFlagWind}
+import {createFortifiedBunker,FORTIFIED_BUNKER_REVISION,BUNKER_VISUAL_PORT_COUNT,updateBunkerFlagWind}
  from '../scripts/webgl-fortified-bunker.js';
 import {MILITARY_MICRO_PBR_REVISION,militarySurfaceRole,enhanceMilitaryMicroPBR}
  from '../scripts/webgl-military-micro-pbr.js';
 import {tintFactionMaterials} from '../scripts/webgl-faction-accents.js';
 import {finishBuildingFacadeShading} from '../scripts/webgl-building-shading.js';
 
+test('compact production bunker keeps five seats and fits the original footprint',()=>{
+ for(const team of [0,1]){
+  const root=createDefensiveBunker(team);
+  assert.equal(root.userData.bunkerFiringPorts,5);
+  assert.equal(root.scale.x,.90);
+  const slots=root.children.filter(m=>m.name.startsWith('Bunker_Embrasure_'));
+  assert.equal(slots.length,5);
+  for(const slot of slots){
+   assert.ok(slot.isMesh&&slot.visible);
+   assert.ok(Math.abs(Math.hypot(slot.position.x,slot.position.z)-55)<1e-6);
+  }
+  const marker=root.getObjectByName('Bunker_FactionMarker');
+  assert.ok(marker?.isMesh&&marker.visible);
+  assert.ok(root.children.some(m=>m.material?.userData.sandforgeAuthoredBunker&&
+   m.material.map?.isTexture&&m.material.bumpMap?.isTexture));
+  const rows=root.children.filter(m=>m.userData.bunkerSandbags);
+  assert.equal(rows.length,2);
+  assert.ok(rows.every(m=>m.isInstancedMesh&&m.count>0&&m.userData.openEntrance));
+  const bounds=new THREE.Box3().setFromObject(root);
+  for(const axis of ['x','z'])assert.ok(bounds.min[axis]>=-79&&bounds.max[axis]<=79);
+  assert.ok(bounds.max.y<=105);
+ }
+});
+
 test('authored bunker keeps FIVE genuine recessed ports, a proper roof, one real team flag and native hitbox',()=>{
  assert.equal(BUNKER_VISUAL_PORT_COUNT,5);
  assert.equal(BUILDINGS.bunker.width,155);
  assert.equal(BUILDINGS.bunker.hp,1500);
  for(const owner of [0,1]){
-  const b=createDefensiveBunker(owner);
+  const b=createFortifiedBunker(owner);
   assert.equal(b.userData.visualRevision,FORTIFIED_BUNKER_REVISION);
   assert.equal(b.userData.bunkerFiringPorts,5);
   for(let i=1;i<=8;i++){
@@ -58,7 +82,7 @@ test('authored bunker keeps FIVE genuine recessed ports, a proper roof, one real
  }
 });
 test('blue and red flags use distinct true team-coloured cloth texture',()=>{
- const a=createDefensiveBunker(0),b=createDefensiveBunker(1);
+ const a=createFortifiedBunker(0),b=createFortifiedBunker(1);
  const l=a.children.find(m=>m.userData?.bunkerFlag).material.map;
  const r=b.children.find(m=>m.userData?.bunkerFlag).material.map;
  assert.notEqual(l,r);
@@ -113,5 +137,5 @@ test('build/renderer use actual improved PBR on authored GLB vehicles/buildings 
  assert.match(build,/webgl-fortified-bunker\.js/);
  assert.match(build,/webgl-military-micro-pbr\.js/);
  assert.match(readFileSync('scripts/webgl-strategic-buildings.js','utf8'),
-  /return createFortifiedBunker\(owner\)/);
+  /if\(kind==='bunker'\)return createDefensiveBunker\(owner\)/);
 });

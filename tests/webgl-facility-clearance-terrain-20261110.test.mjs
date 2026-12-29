@@ -11,13 +11,13 @@ const point=(x,y)=>({x,y});
 
 test('new and finished airfield footprints cannot overlap neighbors or bastions',()=>{
  const p=point(2000,2000);
- assert.ok(sitesVisuallyOverlap('airfield',p,0,'generator',point(2132,2355),0),
+ assert.ok(sitesVisuallyOverlap('airfield',p,0,'generator',point(2106,2208),0),
   'an object on the far runway must be rejected');
  assert.ok(sitesVisuallyOverlap('factory',p,0,'barracks',point(1850,2130),0),
   'roofed repair garages count as factory footprint');
- assert.ok(siteNearBastion('airfield',p,0,point(2132,2360)),
+ assert.ok(siteNearBastion('airfield',p,0,point(2106,2209)),
   'a control point cannot be hidden below the strip');
- assert.ok(siteNearBastion('airfield',p,2,point(2350,1868)),
+ assert.ok(siteNearBastion('airfield',p,2,point(2209,1894)),
   'rotating the runway changes its clearance');
  assert.equal(siteNearBastion('airfield',p,0,point(2800,2800)),false);
  assert.equal(sitesVisuallyOverlap('airfield',p,0,'factory',point(3100,3100),0),false);
@@ -50,7 +50,7 @@ test('two pioneers build in parallel instead of queuing behind a busy builder',(
  assert.deepEqual(chooseConstructionCrew([alsoBusy,busy]),
   {workers:[busy],append:true});
  const src=readFileSync(new URL('../scripts/webgl-battlefield.js',import.meta.url),'utf8');
- assert.match(src,/submitConstruction\(this\.game,kind,p,this\.selected/);
+ assert.match(src,/submitConstruction\(this\.game,kind,site,this\.selected/);
  assert.match(src,/this\.game\.buildError\(0,this\.buildKind,p,this\.placementFacing\)/);
 });
 
@@ -85,8 +85,13 @@ test('Atlas-prefixed old GLB tower and taxiway are hidden in both build modes',(
   o.name=name;model.add(o);return o;
  });
  const entry={detail:model};hideOldAirfieldHangar(entry);
- for(const child of parts.slice(0,-1))assert.equal(child.visible,false,child.name);
- assert.equal(parts.at(-1).visible,true,'unrelated meshes remain visible');
+ assert.equal(model.visible,false,'the entire obsolete GLB must be hidden');
+ const visible=[];model.traverseVisible(o=>visible.push(o.name));
+ assert.deepEqual(visible,[]);
+ for(const child of parts)assert.equal(child.visible,true,'child flags stay intact for shared models');
+ const replacement=new THREE.Group();
+ entry.detail=replacement;hideOldAirfieldHangar(entry);
+ assert.equal(replacement.visible,false);
  assert.equal(entry.airfieldOldHidden,true);
  for(const part of parts){part.geometry.dispose();part.material.dispose();}
 });
@@ -119,7 +124,7 @@ test('building remains possible after a vehicle factory or airfield is completed
  assert.match(ui,/const available=globalCatalogAvailability\(g\)/,
   'selected actors do not control global tab unlocks');
  assert.match(ui,/this\.catalogSelectionKey=selectionKey/);
- assert.match(ui,/submitConstruction\(this\.game,kind,p,this\.selected/,
+ assert.match(ui,/submitConstruction\(this\.game,kind,site,this\.selected/,
   'live build click must use fallback construction crew');
  assert.match(ui,/this\.panel\.dataset\.tab='buildings'/,
   'after airfield build the user stays on the buildings tab');
@@ -154,7 +159,7 @@ test('rigid hangars and regular foundations reject steep ridges under any corner
  const flat={walkable:()=>true,terrainHeight:()=>0,terrainSlope:()=>0};
  assert.equal(siteTerrainCompatible('airfield',p,0,flat),true);
  assert.equal(siteTerrainCompatible('barracks',p,0,flat),true);
- const hill={...flat,terrainHeight:(x,z)=>x<p.x-235?39:0};
+ const hill={...flat,terrainHeight:(x,z)=>x<p.x-151?39:0};
  assert.equal(siteTerrainCompatible('airfield',p,0,hill),false,
   'control tower / left hangar may not be sunk in a cliff');
  const blocked={...flat,walkable:q=>q.x>p.x+50};

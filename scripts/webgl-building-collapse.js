@@ -1,3 +1,4 @@
+import {finishKit} from './webgl-field-finish.js';
 import * as THREE from 'three';
 
 // Destruction is an intentional action on Simulation's REAL building. This
@@ -64,7 +65,14 @@ export class SandforgeBuildingCollapse {
   ring.name='DemolitionDustRing';ring.position.copy(center);
   ring.position.y+=2;ring.rotation.x=-Math.PI/2;ring.raycast=()=>{};
   root.add(ring);
-  const rubbleGeometry=new THREE.BoxGeometry(1,1,1);
+  // A chipped wedge of masonry, shared by every fragment.
+  const rubbleGeometry=new THREE.DodecahedronGeometry(.63,0);
+  const position=rubbleGeometry.attributes.position;
+  for(let i=0;i<position.count;i++){
+   const x=position.getX(i),z=position.getZ(i);
+   position.setY(i,position.getY(i)*(.86+x*.44)+z*.17);
+  }
+  rubbleGeometry.computeVertexNormals();
   const rubbleMaterial=new THREE.MeshStandardMaterial({
    color:'#ac9980',roughness:1,metalness:0,flatShading:true
   });
@@ -83,10 +91,11 @@ export class SandforgeBuildingCollapse {
    block.rotation.y=a;
    block.raycast=()=>{};block.castShadow=false;block.receiveShadow=true;
    root.add(block);
-   chunks.push({block,initial:block.position.clone(),
+   chunks.push({block,initial:block.position.clone(),size:block.scale.clone(),
     drift:new THREE.Vector3(Math.cos(a),0,Math.sin(a)).multiplyScalar(r*.25),
     spin:(random(building.id,i+201)-.5)*.7});
   }
+  finishKit(root);
   const effect={root,snapshot,ring,chunks,rubbleGeometry,rubbleMaterial,
    dustMaterial,center,age:0,duration:BUILDING_COLLAPSE_DURATION};
   this.effects.add(effect);
@@ -110,15 +119,16 @@ export class SandforgeBuildingCollapse {
     copy.rotation.z=Math.sin(t*Math.PI)*.055;
     copy.visible=t<.93;
    }
-   for(const [i,chunk] of fx.chunks.entries()){
+   for(const chunk of fx.chunks){
     const {block,initial,drift,spin}=chunk;
     const fall=t*t,osc=Math.sin(Math.min(1,t*2)*Math.PI);
+    block.scale.copy(chunk.size).multiplyScalar(1-clamp((t-.72)/.28)**2);
     block.position.copy(initial).addScaledVector(drift,t);
     block.position.y=Math.max(fx.center.y+block.scale.y*.3,
      initial.y-(8+fx.center.distanceTo(initial)*.65)*fall+osc*1.8);
     block.rotation.x=spin*t*3;
     block.rotation.z=spin*t*2.4;
-    block.scale.multiplyScalar(1-.0008*i*t);
+
    }
    fx.ring.scale.setScalar(1+t*2.8);
    fx.dustMaterial.opacity=.24*(1-t);

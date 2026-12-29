@@ -98,7 +98,8 @@ test('only foot units get the continuous direct path; factory rollouts remain in
  const source=readFileSync('scripts/webgl-production-gates.js','utf8');
  assert.match(source,/const directFoot=infantry&&turn<\.72/);
  assert.match(source,/const duration=directFoot\?/);
- assert.match(source,/if\(state\.directFoot\)/);
- assert.match(source,/if\(\(gate\.kind==='barracks'\|\|gate\.kind==='headquarters'\)&&!state\.released\)/);
+ assert.match(source,/if\(state\.directFoot\|\|state\.directRollout\)/);
+ assert.match(source,/if\(fraction>=1\)\{[\s\S]*?if\(!state\.released\)\{[\s\S]*?actor\.node\.position\.copy\(state\.target\)[\s\S]*?state\.released=true/);
+ assert.match(source,/const infantry=gate\.kind==='barracks'\|\|headquarters/);
  assert.match(source,/const safeDistance=infantry\?24:48/);
 });

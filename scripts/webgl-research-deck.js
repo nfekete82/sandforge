@@ -47,7 +47,7 @@ export function researchDeckTechStatus(state,kind,upgrades,credits,online=true,p
  * preventing re-rasterization and flicker.
  */
 export function createSandforgeResearchDeck({
- parent,upgrades,upgradeKinds,iconMarkup,onResearch
+ parent,upgrades,upgradeKinds,iconMarkup,hydrateArtwork,onResearch
 }){
  if(!parent||!upgrades||!upgradeKinds||typeof onResearch!=='function')
   throw new Error('Research deck requires HUD, upgrades and start handler');
@@ -89,7 +89,8 @@ export function createSandforgeResearchDeck({
        return '<button type="button" class="sf-research-upgrade" data-sf-tech-kind="'+esc(kind)+'" '+
         'aria-pressed="false" title="'+esc(tech.description)+'">'+
         '<span class="sf-research-upgrade-icon" aria-hidden="true">'+
-         (iconMarkup?.(kind)??'◆')+'</span>'+
+         (iconMarkup?.(kind)??'◆')+
+         '<img data-sf-research-artwork="'+esc(kind)+'" alt="" decoding="async"></span>'+
         '<span class="sf-research-upgrade-copy"><strong>'+esc(tech.name)+'</strong>'+
          '<small>'+fmt(tech.cost)+' ◆ · '+tech.seconds+' s</small>'+
          '<span class="sf-research-upgrade-state" data-sf-tech-status="'+esc(kind)+'">BEREIT</span>'+
@@ -193,7 +194,13 @@ export function createSandforgeResearchDeck({
    }
    last={state,credits,online,playing};
    overlay.hidden=id===null||dismissed;
-   if(!overlay.hidden)display();
+   if(!overlay.hidden){
+    if(!overlay.dataset.artworkRequested&&hydrateArtwork){
+     overlay.dataset.artworkRequested='true';
+     hydrateArtwork(overlay);
+    }
+    display();
+   }
   },
   close:hide,
   // If a player closes the menu and clicks the same lab again, reopen it

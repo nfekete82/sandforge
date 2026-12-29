@@ -3089,9 +3089,9 @@ export class Simulation {
     // once when loading a legitimate old save, or subsequent production would
     // increment undefined and corrupt the score counter.
     for(const faction of game.stats.factions){
-      faction.deployedUnits.rocket??=0;faction.deployedUnits.supply??=0;
+      faction.deployedUnits.rocket??=0;
     }
-    if(!s.stats){game.stats.partial=true;for(const u of s.units){if(u.hp>0){const f=game.stats.factions[u.owner];f.deployedUnits[u.kind??'infantry']++;f.peakArmy+=0;}}for(const owner of [0,1] as const)game.stats.factions[owner].peakArmy=s.units.filter(u=>u.owner===owner&&u.hp>0).length;}
+    if(!s.stats){game.stats.partial=true;for(const u of s.units){if(u.hp>0){const f=game.stats.factions[u.owner];const role=u.kind??'infantry';f.deployedUnits[role]=(f.deployedUnits[role]??0)+1;f.peakArmy+=0;}}for(const owner of [0,1] as const)game.stats.factions[owner].peakArmy=s.units.filter(u=>u.owner===owner&&u.hp>0).length;}
     game.nextId=Math.max(1,Number.isSafeInteger(s.nextId)?s.nextId:1,...s.units.map(u=>u.id+1),...(s.ai?.losses??[]).map(l=>l.id+1));game.credits=[...s.credits];game.incomeClock=s.incomeClock;
     game.bases=structuredClone(s.bases).map(b=>({...b,kind:b.kind??'headquarters',...(isWallLike(b.kind)?{}:game.world.clearSite(b,buildingSpec(b).radius)),radius:buildingSpec(b).radius,...(b.queueCosts?{}:b.queue.length?{queueCosts:b.queue.map((_,i)=>{const k=b.queueTypes?.[i]??'infantry';return !s.supportVersion&&k==='engineer'?150:UNITS[k].cost;})}:{}),queueTypes:b.queueTypes??b.queue.map(()=>'infantry'),buildRemaining:b.buildRemaining??0,cooldown:b.cooldown??0,
       ...(b.kind==='silo'?{siloCharge:b.siloCharge??SILO_CHARGE_SECONDS}:{}),
@@ -3119,7 +3119,9 @@ export class Simulation {
         if(UNITS[kind].producers.includes(b.kind)){queue.push(duration);types.push(kind);costs.push(paid);if(i===0)keptActive=true;}
         else {game.credits[b.owner]+=paid;if(b.owner===0)playerRefund+=paid;}
       });
-      b.queue=queue;b.queueTypes=types;b.queueCosts=costs;if(!keptActive)b.production=0;
+      b.queue=queue;b.queueTypes=types;
+      if(costs.length||b.queueCosts)b.queueCosts=costs;
+      if(!keptActive)b.production=0;
     }
     if(playerRefund>0)game.notices.push(`Nicht mehr passende Produktionsaufträge erstattet · ${playerRefund.toLocaleString('de-DE')} Credits.`);
     // Refund already-deployed retired trucks instead of converting paid
@@ -3130,15 +3132,17 @@ export class Simulation {
     if(retired.some(u=>u.owner===0))
       game.notices.push('Nachschubtransporter entfernt · '+(retired.filter(u=>u.owner===0).length*UNITS.supply.cost)+' Credits erstattet.');
     game.units=structuredClone(s.units.filter(u=>u.kind!=='supply')).map(u=>{
+      delete u.supply;
+      delete u.factoryService;
+      delete u.autoFactoryRepair;
       const p=u.carrier||unitSpec(u).flying?{x:u.x,y:u.y}:game.world.nearest({x:u.x,y:u.y},[...game.obstacles(),...(unitSpec(u).group==='Infanterie'?infantryStructureColliders(game.obstacles()):vehicleStructureColliders(game.obstacles()))],[],undefined,Math.max(0,unitSpec(u).radius-10))??u;
       return {...u,xp:sanitizeXp(u.xp),kind:u.kind??'infantry',...(!s.rosterVersion&&u.kind==='heavy'?{hp:u.hp/190*UNITS.heavy.hp}:!s.rosterVersion&&u.kind==='scout'?{hp:u.hp/160*UNITS.scout.hp}:{}),...p,path:[],repath:0,hit:0,fire:0,previousX:p.x,previousY:p.y,
         angle:u.angle??(u.facing<0?Math.PI:0),walkDistance:u.walkDistance??0,lastAttacker:u.lastAttacker??null,defendUntil:u.defendUntil??0,
-        supply:undefined,factoryService:undefined,autoFactoryRepair:undefined,
         combatTarget:Number.isInteger(u.combatTarget)?u.combatTarget:null,
         pursuitOrigin:u.pursuitOrigin??null};
     });
     // Geometry, income and neighbors are regenerated from the seed, never trusted from storage.
-    game.territories.forEach((t,i)=>{t.owner=s.territories[i].owner;t.capturing=s.territories[i].capturing;t.progress=s.territories[i].progress;t.upgradeLevel=s.territories[i].upgradeLevel??1;});
+    game.territories.forEach((t,i)=>{t.owner=s.territories[i].owner;t.capturing=s.territories[i].capturing;t.progress=s.territories[i].progress;if(s.territories[i].upgradeLevel!==undefined)t.upgradeLevel=s.territories[i].upgradeLevel;});
     game.explored=s.explored.map(a=>{
       if(a.length===RULES.grid**2)return Uint8Array.from(a);
       const oldGrid=Math.sqrt(a.length);

@@ -74,9 +74,9 @@ test('legacy campaign maps retain original unlimited path search behaviour',()=>
 test('real simulation only uses bounded progress for actual movement, not AI reachability',()=>{
  const simSource=source('src/reborn/simulation.ts');
  const aiSource=source('src/reborn/tactical-ai.ts');
- assert.match(simSource,/this\.world\.path\(u,target,routeObstacles,clearance,risk,spec\.flying,u\.exactPath,true\)/);
- assert.match(simSource,/this\.world\.path\(u,target,routeObstacles,clearance,risk,false,true,true\)/);
- assert.match(simSource,/this\.world\.mapVersion>=23\?2\.8:1\.4/);
+ assert.match(simSource,/this\.world\.path\(u,target,routeObstacles,clearance,risk,spec\.flying,u\.exactPath,true,slopeLimit\)/);
+ assert.match(simSource,/this\.world\.path\(u,target,routeObstacles,clearance,risk,false,true,true,slopeLimit\)/);
+ assert.match(simSource,/this\.world\.mapVersion>=23\?2\.8\+\(u\.id%5\)\*\.18:1\.4/);
  assert.match(aiSource,/this\.g\.world\.path\(from,to,this\.obstacles\(\),5,this\.field\(\)\)/);
  const game=new Simulation(20261111,24);
  assert.equal(game.world.mapVersion,24);

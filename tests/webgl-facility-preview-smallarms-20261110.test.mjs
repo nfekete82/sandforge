@@ -41,8 +41,8 @@ test('single hangar and shorter runway preserve aligned landing positions',()=>{
  const hangar=airport.getObjectByName('HangarBayFloor_0');
  assert.ok(runway&&hangar);
  assert.ok(runway.geometry.parameters.depth>=hangar.geometry.parameters.depth*2.5);
- assert.ok(airport.scale.z*(runway.position.z+runway.geometry.parameters.depth/2)>300);
- assert.ok(runway.geometry.parameters.depth*airport.scale.z>=470&&runway.geometry.parameters.depth*airport.scale.z<=510,
+ assert.ok(airport.scale.z*(runway.position.z+runway.geometry.parameters.depth/2)===277*.82);
+ assert.ok(runway.geometry.parameters.depth===484&&airport.scale.z===.82,
   'runway must be long enough for the bomber but fit the actual map');
  assert.equal(airport.getObjectByName('AirfieldCrossTaxiLane'),undefined,
   'remove the old short cross runway');
@@ -51,42 +51,43 @@ test('single hangar and shorter runway preserve aligned landing positions',()=>{
  const tower=airport.getObjectByName('AirfieldLeftControlTowerShaft');
  const fuel=airport.getObjectByName('AirfieldFuelServiceContainer');
  assert.ok(tower&&fuel);
- assert.ok(tower.position.x<-250&&fuel.position.x<-250,
+ assert.ok(tower.position.x===-247&&fuel.position.x===-253,
   'tower and gas infrastructure must be outside the left hangar, not by the right entrance');
  assert.ok(airport.getObjectByName('AirfieldLeftControlTowerGlazing'));
  assert.ok(!airport.getObjectByName('AirfieldRightControlTowerShaft'));
 
  const base={x:2000,y:2000,facing:0};
- assert.ok(airfieldPoint(base,'approach').y>2250);
+ assert.deepEqual(airfieldPoint(base,'approach'),{x:2105.8,y:2184.5});
  assert.ok(airfieldPoint(base,'touchdown').y>2100);
  assert.ok(serviceFootprintContains({kind:'airfield',facing:0,x:1200,y:1400},
-  {x:1330,y:1718}),'runway right-click extends to shortened end');
+  {x:1330,y:1609}),'runway right-click extends to shortened end');
  assert.ok(airport.getObjectByName('HangarRoofSpine_0'));
  assert.equal(airport.getObjectByName('HangarAngledRoofPlate_1'),undefined);
- assert.ok(serviceFootprintContains({kind:'airfield',facing:0,x:1200,y:1400},{x:1330,y:1740}));
+ for(const y of [1610,1718,1740])
+  assert.equal(serviceFootprintContains({kind:'airfield',facing:0,x:1200,y:1400},{x:1330,y}),false);
  disposeAirfieldServiceYard({airfieldServiceYard:airport});
 });
 
-test('factory restores original main building with ONE compact side garage',()=>{
+test('factory restores original main building with ONE compact open-air repair platform',()=>{
  const factory=createFactoryServiceYard(),deck=factory.getObjectByName('VehicleLiftPlatform_0');
  const roof=factory.getObjectByName('FactoryRepairGarageRoof_0');
  const left=factory.getObjectByName('FactorySideWorkshopWallLeft');
- assert.ok(deck&&roof&&left);
+ assert.ok(deck);assert.equal(roof,undefined);assert.equal(left,undefined);
  assert.ok(deck.position.x > 140,'repair bay sits right of main factory');
- assert.ok(roof.geometry.parameters.width<145,'side garage stays compact');
- assert.ok(roof.geometry.parameters.depth<140,'no extended front double garages');
+ assert.ok(deck.geometry.parameters.width<145,'side garage stays compact');
+ assert.ok(deck.geometry.parameters.depth<140,'no extended front double garages');
  assert.equal(factory.getObjectByName('VehicleLiftPlatform_1'),undefined);
  assert.equal(factory.getObjectByName('FactoryServiceWing'),undefined);
  assert.ok(factory.getObjectByName('VehicleDriveOnRamp_0'));
  const entry={factoryServiceYard:factory};
  const vehicle={id:901,hp:700,factoryService:{baseId:1,bay:0,phase:'parking'}};
  updateFactoryServiceYard(entry,{id:1},[vehicle],1);
- const opened=factory.userData.bay0.doorOpen;
- assert.ok(opened>.85);
- assert.ok(factory.getObjectByName('FactoryServiceDoorLeft_0').position.y>30);
+ assert.equal(factory.getObjectByName('FactoryServiceDoorLeft_0'),undefined);
+ assert.ok(factory.userData.bay0.indicator.visible);
+ assert.equal(factory.userData.bay0.sparks.visible,false);
  vehicle.factoryService.phase='repair';
  updateFactoryServiceYard(entry,{id:1},[vehicle],1.2);
- assert.ok(factory.userData.bay0.doorOpen<opened);
+ assert.ok(factory.userData.bay0.sparks.visible&&factory.userData.bay0.icon.visible);
  assert.equal(deck.position.y+deck.geometry.parameters.height/2,9.5);
  disposeFactoryServiceYard({factoryServiceYard:factory});
 });
@@ -97,8 +98,8 @@ test('placement ghost displays actual finished building at 50% with visible door
   battlefield.indexOf(' clearPlacement(){'));
  assert.ok(begin.includes("this.getModel(this.asset(kind,0,'building'))"));
  assert.ok(begin.includes('createBuildingYard(kind,spec.width)'));
- assert.ok(begin.includes('createAirfieldServiceYard()'));
- assert.ok(begin.includes('createFactoryServiceYard()'));
+ assert.ok(begin.includes('createAirfieldServiceYard(0,{ghost:true})'));
+ assert.ok(!begin.includes('createFactoryServiceYard('));
  assert.ok(begin.includes("hideOldAirfieldHangar({detail:model})"),
   'legacy overlapping airfield structures are still hidden');
  assert.ok(begin.includes('const tint=(root,ownSource=false,opacity=.50)'),'the actual building ghost uses 50% transparency');
@@ -108,7 +109,7 @@ test('placement ghost displays actual finished building at 50% with visible door
  assert.ok(materialHelper.includes('clone.depthWrite=false;clone.depthTest=true'));
  assert.ok(begin.includes('placeholder.visible=true'),
   'temporary model is a 50%-opaque ghost until the GLB resolves');
- assert.ok(begin.includes('model.visible=true'),
+ assert.ok(begin.includes("model.visible=!(kind==='airfield'&&model.getObjectByName('SF_Airfield_PBR_Root'))"),
   'finished GLB shape is visible as ghost, including door and hangar openings');
  assert.ok(!begin.includes('model.visible=false'),
   'the complete building cannot remain hidden after asynchronous load');
@@ -135,7 +136,7 @@ test('placement ghost displays actual finished building at 50% with visible door
 test('construction progressively reveals the real building instead of displaying a complete prefab',()=>{
  const construction=source('scripts/webgl-construction.js');
  assert.ok(!construction.includes('if(model)model.visible=true'));
- assert.ok(construction.includes("stageGroup(model,'building')"));
+ assert.ok(construction.includes("stageGroup(entry.detail??entry.placeholder,'building')"));
  assert.ok(construction.includes('constructionOriginalVisible'));
  assert.ok(construction.includes("stageGroup(entry.yard,'yard')"));
  assert.ok(construction.includes("stageGroup(entry.airfieldServiceYard??entry.factoryServiceYard,'service')"));
@@ -143,11 +144,11 @@ test('construction progressively reveals the real building instead of displaying
 
  assert.ok(construction.includes("stageGroup(entry.yard,'yard')"));
  assert.ok(construction.includes("stageGroup(entry.airfieldServiceYard??entry.factoryServiceYard,'service')"));
- assert.ok(!construction.includes('model.traverse(obj=>{'),
-  'construction must no longer clip authored GLB materials');
- assert.ok(!construction.includes('state.clip.constant='));
- assert.ok(construction.includes('state.roof.visible=progress>=.77'));
- assert.ok(construction.includes("threshold=/roof|antenna"));
+ assert.ok(construction.includes('const clone=material.clone()'));
+ assert.ok(construction.includes('clone.clippingPlanes=[stage.plane]'));
+ assert.ok(construction.includes('stage.plane.constant=stage.bottom+(stage.top-stage.bottom)*fraction'));
+ assert.ok(construction.includes("const start=mode==='building'?.10:mode==='service'?.04:.03"));
+ assert.ok(construction.includes("const end=mode==='building'?.97:mode==='service'?.95:.97"));
 });
 
 test('airfield selection no longer hides the building catalogue if a pioneer survives',()=>{
@@ -214,9 +215,9 @@ test('actual HUD factory selection cannot prevent later building card clicks',()
   }};
  const BUILDINGS={barracks:{name:'Kaserne'},generator:{name:'Energiekern'}};
  const fakeCtor=new Function('installClassicHud','BUILDINGS','INTERCEPTOR_ENABLED',
-  'globalCatalogAvailability',
+  'globalCatalogAvailability','createSandforgeResearchDeck','createSandforgeConfirmDialog','UPGRADES','UPGRADE_KINDS','researchIconMarkup',
   'return class TestHUD {'+src.slice(start,end)+'}');
- const Fake=fakeCtor(()=>panel,BUILDINGS,true,globalCatalogAvailability);
+ const Fake=fakeCtor(()=>panel,BUILDINGS,true,globalCatalogAvailability,()=>({}),()=>({}),{},[],()=>{});
  const ui=new Fake();
  const calls=[];
  ui.game={bases:[]};
@@ -259,8 +260,8 @@ test('actual HUD factory selection cannot prevent later building card clicks',()
 
 test('ACTUAL REGRESSION: after factory/airfield preview, next building selection never crashes on map.dispose',()=>{
  for(const site of [createFactoryServiceYard(),createAirfieldServiceYard()]){
-  const original=site.getObjectByName(site.name==='FactoryCompactSideRepairShop'
-   ?'FactoryRepairGarageRoof_0':'AirfieldExtendedRunway');
+  const original=site.getObjectByName(site.name==='FactoryOpenAirRepairPlatform'
+   ?'VehicleLiftPlatform_0':'AirfieldExtendedRunway');
   assert.ok(original?.material?.map?.isTexture,'real service material owns DataTexture');
   const ownedTexture=original.material.userData.sandforgeServiceTexture;
   assert.ok(ownedTexture?.isTexture);
@@ -283,7 +284,7 @@ test('ACTUAL REGRESSION: after factory/airfield preview, next building selection
   assert.doesNotThrow(()=>disposeServicePaint(view));
   preview.dispose();mesh.geometry.dispose();
   obsolete.dispose();legacyPreview.geometry.dispose();
-  if(site.name==='FactoryCompactSideRepairShop')
+  if(site.name==='FactoryOpenAirRepairPlatform')
    disposeFactoryServiceYard({factoryServiceYard:site});
   else disposeAirfieldServiceYard({airfieldServiceYard:site});
  }

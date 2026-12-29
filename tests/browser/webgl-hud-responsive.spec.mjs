@@ -50,8 +50,12 @@ test('one full-width tactical dock contains minimap, catalog, production and com
   await page.setViewportSize({width,height:900});
   const v=await measure();
   expect(v.parentId).toBe('sidebar');
-  expect(v.dock.height).toBeGreaterThanOrEqual(260);
-  expect(v.dock.height).toBeLessThanOrEqual(282);
+  expect(v.dock.height).toBe(225);
+  expect(v.radar.height).toBeGreaterThanOrEqual(156);
+  for(const panel of [v.radar,v.catalog,v.command]){
+   expect(panel.y).toBeGreaterThanOrEqual(v.dock.y);
+   expect(panel.bottom).toBeLessThanOrEqual(v.dock.bottom+1);
+  }
   expect(v.dock.x).toBeLessThanOrEqual(10);
   expect(v.dock.right).toBeGreaterThanOrEqual(width-10);
   expect(v.commandParentId).toBe('sidebar');

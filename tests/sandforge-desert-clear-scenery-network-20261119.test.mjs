@@ -45,7 +45,7 @@ test('network landscape keeps actual mountains and road network but drops loose 
  assert.ok(standard.meshes.some(m=>m.userData.rockOutcrops),'test geometry must generate outcrops');
  const clean=landscape(false);
  assert.ok(clean.meshes.some(m=>m.userData.erodedRidge),'real continuous mountain ridge is preserved');
- assert.ok(clean.meshes.some(m=>m.userData.roadNetwork),'strategic roads remain');
+ assert.ok(clean.meshes.some(m=>m.userData.unconnectedTrackRemnants&&m.userData.roadNetwork===false&&m.userData.noBastionGuidance),'isolated track remnants remain');
  assert.equal(clean.meshes.filter(m=>m.userData.rockOutcrops).length,0);
  assert.ok(clean.meshes.every(m=>!m.name.includes('sandstone-outcrops')));
  for(const data of [standard,clean])for(const mesh of data.meshes){mesh.geometry.dispose();mesh.material.dispose();}

@@ -22,7 +22,11 @@ test('field finish: HQ silhouette and rotating dish preserved, barracks has extr
    const materials=g.materials.filter(m=>/ceramic|bronze|steel|enamel|trim/i.test(m.name));
    assert.ok(materials.some(m=>m.pbrMetallicRoughness?.metallicRoughnessTexture),
     name+' '+team+': exported texture should carry baked brushed/sandblasted roughness');
-   assert.ok(g.materials.some(m=>m.name==='Atlas faction enamel'),'faction palette retained');
+   const marks=name==='headquarters'?[team?'HQ_PBR_red_status':'HQ_PBR_blue_signal']:
+    ['SF_OriginalPBR_trim','SF_OriginalPBR_canvas','SF_OriginalPBR_sandbags'];
+   for(const mark of marks)assert.ok(g.materials.some(m=>m.name===mark),mark);
+   assert.ok(g.materials.some(m=>m.name==='SF_OriginalPBR_walls'&&
+    m.pbrMetallicRoughness.baseColorTexture&&m.normalTexture&&m.pbrMetallicRoughness.metallicRoughnessTexture));
   }
  }
 });

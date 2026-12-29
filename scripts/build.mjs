@@ -160,6 +160,9 @@ cpSync('scripts/webgl-construction.js','dist/webgl-construction.js');
 cpSync('scripts/webgl-construction-recovery.js','dist/webgl-construction-recovery.js');
 cpSync('scripts/webgl-production-gates.js','dist/webgl-production-gates.js');
 cpSync('scripts/webgl-building-collapse.js','dist/webgl-building-collapse.js');
+cpSync('scripts/webgl-field-finish.js','dist/webgl-field-finish.js');
+cpSync('scripts/webgl-unit-instances.js','dist/webgl-unit-instances.js');
+cpSync('scripts/webgl-vehicle-lod.js','dist/webgl-vehicle-lod.js');
 cpSync('scripts/webgl-wheel-motion.js','dist/webgl-wheel-motion.js');
 cpSync('scripts/webgl-barracks-portal.js','dist/webgl-barracks-portal.js');
 cpSync('scripts/webgl-headquarters-portal.js','dist/webgl-headquarters-portal.js');
@@ -216,6 +219,7 @@ rmSync('dist/src/assets/reborn/buildings-3d/factory-meshy-source.glb',{force:tru
 // Source generator is tracked, binary GLBs are deterministic build outputs.
 execFileSync(process.execPath,['scripts/generate-oasis-adobe-glbs.mjs',
  'dist/src/assets/reborn/oasis-village'],{stdio:'inherit'});
+await import('./finish-field-assets.mjs');
  // Retired supply assets may survive a previous incremental build/worktree.
  // Never ship their old GLBs or WebGL handlers in a new bastion-only build.
  for(const obsolete of [

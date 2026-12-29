@@ -167,6 +167,11 @@ export function paintBomberWingStripes(model,owner){
  const count=2;
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ const uv=[];
+ for(let i=0;i<positions.length;i+=3)
+  uv.push((Math.abs(positions[i]-spec.centerX)/spec.halfSpan-spec.inside)/(spec.outside-spec.inside),
+   (positions[i+2]-lowerZ)/(upperZ-lowerZ));
+ geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
  geometry.computeVertexNormals();
  geometry.computeBoundingSphere();
  const material=new THREE.MeshStandardMaterial({

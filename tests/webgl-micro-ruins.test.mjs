@@ -127,6 +127,6 @@ test('v19–v22 seeded spacious Canyon geometry stays on the old full-house gene
  assert.ok(legacyWide.ruins.every(r=>r.width>=108));
  assert.ok(legacyWide.ruins.every(r=>!isSmallRuin(r)));
  const gen=file('src/reborn/world-generation.ts');
- assert.match(gen,/const canyon=!modern&&version>=15\?generateCanyonFeatures\(seed,size,cols,rows,sites,corridors\)/,
+ assert.match(gen,/const canyon:\{ridges:CanyonRidge\[\];ruins:CanyonRuin\[\]\}=!modern&&version>=15\?generateCanyonFeatures\(seed,size,cols,rows,sites,corridors\)/,
   'legacy call must not opt into the new fragmentation');
 });

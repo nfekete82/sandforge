@@ -128,6 +128,7 @@
   $('sf3d-fog').checked=opts.fog!==false;
   $('sf3d-sound').checked=opts.sound!==false;
   renderAudioSliders();
+  $('sf3d-audio-status').textContent='';
   optionsDialog.showModal();
  }
  function saveOptions(){
@@ -203,7 +204,26 @@
   const status=$('sf3d-audio-status');
   const runtime=window.__sandforgeWebGL;
   if(!runtime?.sound){
-   status.textContent='Audio-Test erst innerhalb einer gestarteten Kampagne verfügbar.';
+   // The title runs before the game audio graph exists. Use a short
+   // volume-matched UI click and release its context after playback.
+   let context;
+   try{
+    context=new AudioContext();
+    const level=Number($('sf3d-master-volume').value)*Number($('sf3d-effects-volume').value)/10000;
+    await context.resume();
+    const click=context.createOscillator(),gain=context.createGain(),now=context.currentTime;
+    click.frequency.value=780;
+    gain.gain.setValueAtTime(0,now);
+    gain.gain.linearRampToValueAtTime(.09*level,now+.008);
+    gain.gain.linearRampToValueAtTime(0,now+.13);
+    click.connect(gain);gain.connect(context.destination);
+    click.onended=()=>context.close();
+    click.start(now);click.stop(now+.15);
+    status.textContent=level?'Soundtest gespielt':'Lautstärke auf null';
+   }catch{
+    void context?.close();
+    status.textContent='Audiowiedergabe im Browser blockiert.';
+   }
    return;
   }
   // Deliberate user gesture: browsers allow AudioContext.resume() here.
@@ -217,7 +237,7 @@
    await sound.unlock();
    if(sound.context?.state!=='running')throw new Error('AudioContext '+(sound.context?.state??'unbekannt'));
    sound.command();sound.select();
-   status.textContent='Soundtest gespielt · AudioContext läuft · Lautstärke '+Math.round(sound.volume*100)+' %';
+   status.textContent='Soundtest gespielt · Lautstärke '+Math.round(sound.volume*100)+' %';
   }catch(error){
    status.textContent='Audio blockiert: '+String(error?.message??error);
    console.warn('Sandforge sound test failed:',error);
@@ -226,7 +246,7 @@
  $('sf3d-new-confirm').addEventListener('click',()=>{
   const map=chosenMap();
   if(!map){
-   $('sf3d-new-status').textContent='Bitte eine der vier Wüstenkarten auswählen.';return;
+   $('sf3d-new-status').textContent='Bitte ein Schlachtfeld auswählen.';return;
   }
   play(map.bastions,map.seed,{terrain:map.terrain,biome:'desert',
    landscape:'network',mapId:map.id});

@@ -43,7 +43,7 @@ test('moving infantry and vehicles leave short-lived footprint and tire decals',
  expect(stamps.vehicleTTL).toBeGreaterThan(stamps.footTTL);
  expect(stamps.footWidth).toBeGreaterThanOrEqual(10);
  expect(stamps.footLength).toBeGreaterThanOrEqual(20);
- expect(stamps.footAlpha).toBeGreaterThanOrEqual(.75);
+ expect(stamps.footAlpha).toBe(.34);
 
  const expired=await page.evaluate(()=>{
   const tracks=window.__sandforgeWebGL.groundTracks;

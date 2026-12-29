@@ -1,3 +1,4 @@
+import {finishKit} from './webgl-field-finish.js';
 import * as THREE from 'three';
 import {UNITS} from '/src/reborn/catalog.js';
 import {hitResponseFor,impactHeight,damagedVehicleIntensity} from '/webgl-hit-response.js';
@@ -165,6 +166,31 @@ function materialFor(mode,opacity,biome='desert'){
   toneMapped:mode!=='flame'&&mode!=='spark'&&mode!=='flash'
  });
 }
+// One alpha per instance. Billboards can dissipate at full diameter
+// without shrinking back into dots or sorting a transparent mesh per puff.
+function installFade(mesh){
+ const fade=new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count),1);
+ fade.setUsage(THREE.DynamicDrawUsage);
+ mesh.geometry.setAttribute('sfFade',fade);
+ mesh.material.forceSinglePass=true;
+ mesh.material.onBeforeCompile=shader=>{
+  shader.vertexShader='attribute float sfFade; varying float sfOpacity;\n'+
+   shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsfOpacity=sfFade;');
+  shader.fragmentShader='varying float sfOpacity;\n'+shader.fragmentShader.replace(
+   '#include <alphatest_fragment>','diffuseColor.a*=sfOpacity;\n#include <alphatest_fragment>');
+ };
+ return fade;
+}
+function uploadInstances(mesh,count){
+ mesh.count=count;
+ mesh.visible=count>0;
+ if(!count)return;
+ for(const attribute of [mesh.instanceMatrix,mesh.geometry.attributes.sfFade]){
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0,count*attribute.itemSize);
+  attribute.needsUpdate=true;
+ }
+}
 function makePool(scene,mode,max,opacity,biome='desert'){
  const mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),materialFor(mode,opacity,biome),max);
  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -173,7 +199,7 @@ function makePool(scene,mode,max,opacity,biome='desert'){
  mesh.userData={visualOnly:true,nonPlayable:true,combatParticles:true,mode};
  mesh.raycast=()=>{};
  scene.add(mesh);
- return {mesh,particles:[],max,mode};
+ return {mesh,fade:installFade(mesh),particles:[],free:[],max,mode};
 }
 /** Four shaped steel stabilizers baked into ONE triangular-prism geometry.
  * Unlike four standalone fins per missile, this adds a single instanced draw
@@ -181,7 +207,7 @@ function makePool(scene,mode,max,opacity,biome='desert'){
  * Local +Y is forward, with the tail at negative Y.
  */
 function artilleryFinGeometry(){
- const positions=[],indices=[];
+ const positions=[],indices=[],uv=[];
  for(let i=0;i<4;i++){
   const angle=i*Math.PI*.5;
   const c=Math.cos(angle),sn=Math.sin(angle);
@@ -189,6 +215,7 @@ function artilleryFinGeometry(){
   const base=positions.length/3;
   for(const thickness of [-.55,.55]){
    for(const [radius,height] of outline){
+    uv.push((radius-2)/6,(height+12)/8);
     positions.push(c*radius-sn*thickness,height,sn*radius+c*thickness);
    }
   }
@@ -201,6 +228,7 @@ function artilleryFinGeometry(){
  const geometry=new THREE.BufferGeometry();
  geometry.name='Four tapered artillery missile stabilizer fins';
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
  geometry.setIndex(indices);
  geometry.computeVertexNormals();
  return geometry;
@@ -280,11 +308,12 @@ export class SandforgeCombatEffects {
   this.capturedAircraftIds=new Set();
   // Actual 3D torus shockwaves complement the existing GPU smoke and debris.
   this.shockwave=new THREE.InstancedMesh(
-   new THREE.TorusGeometry(1,.075,6,42),
-   new THREE.MeshBasicMaterial({color:'#f7ddb1',transparent:true,opacity:.63,
+   new THREE.TorusGeometry(1,.042,4,42),
+   new THREE.MeshBasicMaterial({color:'#f0c692',transparent:true,opacity:.43,
     depthWrite:false,depthTest:true,side:THREE.DoubleSide}),
    lowQuality?16:48
   );
+  this.shockFade=installFade(this.shockwave);
   this.shockwave.geometry.rotateX(-Math.PI/2);
   this.shockwave.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   this.shockwave.frustumCulled=false;this.shockwave.count=0;
@@ -387,6 +416,9 @@ export class SandforgeCombatEffects {
    scene.add(mesh);return mesh;
   });
   this.rocketOrigins=new Map();this.rocketTrailAt=new Map();
+  for(const part of [this.wreckHull,this.wreckTurret,this.wreckBarrel,this.rockets,this.rocketNoses,
+   this.artilleryFins,this.artilleryNozzles,this.artilleryBands,this.bombBodies,this.bombNoses,this.bombFinsA,this.bombFinsB])
+   finishKit(part);
   this.rocketHistory=new Map();this.bombTrailAt=new Map();this.ordnanceKinds=new Map();
   this.statsRocket={launched:0,visible:0};
   this.wreckCount=0;this.emitters=[];this.seenBlasts=new Set();this.seenShots=new WeakSet();
@@ -404,9 +436,10 @@ export class SandforgeCombatEffects {
   return ((n^(n>>>14))>>>0)/4294967296;
  }
  particle(pool,x,z,y,size,life,vx=0,vz=0,vy=0){
-  if(pool.particles.length>=pool.max)pool.particles.shift();
-  pool.particles.push({x,z,y,size,life,ttl:life,vx,vz,vy,
-   floor:pool.mode==='debris'?y-7:undefined,angle:(this.rand()-.5)*.45});
+  const p=pool.particles.length>=pool.max?pool.particles.shift():pool.free.pop()??{};
+  p.x=x;p.y=y;p.z=z;p.size=size;p.life=p.ttl=life;
+  p.vx=vx;p.vz=vz;p.vy=vy;p.floor=y-7;p.angle=(this.rand()-.5)*.45;
+  pool.particles.push(p);
  }
  /** Small barrel haze tied only to real visible shots; not an additional
   * blast event. Shared capped smoke pool, no lights, traces or AI work. */
@@ -774,6 +807,8 @@ export class SandforgeCombatEffects {
     this.statsRocket.launched++;
     // Short, source-specific muzzle blast at the real authored barrel.
     if(active&&this.game.canSee(0,missile.from)){
+     const firing=this.battlefield?.units?.get(missile.source);
+     if(kind==='tank'&&firing)firing.mainLaunchAt=missile.at;
      const x=origin.x+this.world.size*.5,z=origin.z+this.world.size*.5;
      this.particle(this.flash,x,z,origin.y,profile.muzzleFlash,.14);
      const backblast=kind==='artillery'?4:kind==='tank'?2:1;
@@ -1062,26 +1097,30 @@ export class SandforgeCombatEffects {
   let shockIndex=0;
   for(const shock of this.shocks){
    const progress=1-shock.life/shock.ttl;
-   const radius=Math.max(1,shock.max*(.16+.84*progress));
+   const radius=Math.max(1,shock.max*(1-.84*(1-progress)**2));
    dummy.position.set(shock.x-this.world.size*.5,shock.y,
     shock.z-this.world.size*.5);
    dummy.rotation.set(0,0,0);
-   dummy.scale.setScalar(radius);
+   this.shockFade.setX(shockIndex,(1-progress)**2);
+   dummy.scale.set(radius,radius*.48,radius);
    dummy.updateMatrix();this.shockwave.setMatrixAt(shockIndex++,dummy.matrix);
   }
-  this.shockwave.count=shockIndex;
-  if(shockIndex)this.shockwave.instanceMatrix.needsUpdate=true;
+  uploadInstances(this.shockwave,shockIndex);
   for(const pool of this.pools){
    let k=0;
    const particles=pool.particles;
    for(let i=0;i<particles.length;i++){
     const p=particles[i];
     p.life-=dt;
-    if(p.life<=0)continue;
+    if(p.life<=0){pool.free.push(p);continue;}
     p.x+=p.vx*dt;p.z+=p.vz*dt;
-    if(pool.mode==='debris')p.vy-=230*dt;
     p.y+=p.vy*dt;
-    if(pool.mode==='debris')p.y=Math.max(p.floor,p.y);
+    if(pool.mode==='debris'){
+     p.y-=115*dt*dt;p.vy-=230*dt;
+     if(p.y<=p.floor){
+      p.y=p.floor;p.vy=Math.abs(p.vy)*.19;p.vx*=.42;p.vz*=.42;
+     }
+    }
     // Slow irregular smoke advection avoids a stationary stack of identical
     // circular sprites; deterministic elapsed time, no frame RNG or gameplay.
     if(pool.mode==='smoke'||pool.mode==='rocketSmoke'){
@@ -1090,9 +1129,15 @@ export class SandforgeCombatEffects {
      p.z+=Math.cos(age*1.7+p.angle*13)*dt*4;
     }
     const progress=clamp(p.life/p.ttl,0,1);
-    const scale=p.size*(.65+(1-progress)*1.25)*Math.min(1,progress*4);
+    const age=1-progress;
+    const vapor=pool.mode==='smoke'||pool.mode==='rocketSmoke'||pool.mode==='dust';
+    const scale=p.size*(vapor?.65+age*1.25:pool.mode==='flame'?.78+.5*age:1);
+    pool.fade.setX(k,vapor?progress*(2-progress)*Math.min(1,progress*2):
+     pool.mode==='flash'?progress:Math.min(1,progress*3));
     dummy.position.set(p.x-this.world.size*.5,p.y,p.z-this.world.size*.5);
     dummy.quaternion.copy(this.camera.quaternion);
+    if(vapor||pool.mode==='debris'||pool.mode==='flame')
+     dummy.rotateZ(p.angle*(1+age*(pool.mode==='debris'?32:3)));
     const width=scale*(pool.mode==='spark'?.45:
      pool.mode==='smoke'||pool.mode==='rocketSmoke'?1.13:1);
     const height=scale*(pool.mode==='dust'?.57:pool.mode==='flame'?1.27:pool.mode==='debris'?.66:1);
@@ -1101,12 +1146,10 @@ export class SandforgeCombatEffects {
     particles[k++]=p;
    }
    particles.length=k;
-   pool.mesh.count=k;
-   // Avoid uploading a large instance matrix when nothing is left to draw.
-   if(k||pool.mesh.instanceMatrix.needsUpdate)pool.mesh.instanceMatrix.needsUpdate=true;
+   uploadInstances(pool.mesh,k);
   }
   this.activeParticles=this.particleCount;
  }
- get particleCount(){return this.smoke.particles.length+this.rocketSmoke.particles.length+this.flash.particles.length+this.flames.particles.length+this.dust.particles.length+this.sparks.particles.length+this.debris.particles.length;}
+ get particleCount(){return this.smoke.particles.length+this.rocketSmoke.particles.length+this.flash.particles.length+this.flames.particles.length+this.dust.particles.length+this.trailDust.particles.length+this.sparks.particles.length+this.debris.particles.length;}
 }
 const worldIndex=(world,x,z)=>world.index({x,y:z});

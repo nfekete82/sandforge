@@ -17,10 +17,10 @@ test('right-click on visible enemy OVER a friendly airfield prioritizes attackin
  assert.ok(action.indexOf('this.enemyAtPointer(event)')<
   action.indexOf('this.maintenanceFacilityAtPointer(event,serviceKind)'),
   'enemy must be picked before any service-yard hitbox check');
- const Fake=new Function('pointerGestureIntent','selectedInfantryForTransport',
+ const Fake=new Function('selectedCarrierForPickup','pointerGestureIntent','selectedInfantryForTransport',
   'selectedMaintenanceKind','maintenanceClickAllowed','UNITS','BUILDINGS',
   'return class FakePointer { '+action+' }')(
-   ()=> 'click',()=>[],()=> 'airfield',maintenanceClickAllowed,
+   ()=>null,()=> 'click',()=>[],()=> 'airfield',maintenanceClickAllowed,
    {bomber:{name:'Bomber'}},{airfield:{name:'Flugfeld'}}
   );
  const unit={id:12,kind:'bomber',owner:0,hp:40,x:100,y:100,orders:[]};
@@ -36,7 +36,7 @@ test('right-click on visible enemy OVER a friendly airfield prioritizes attackin
  u.selectionBox={style:{display:'block'}};
  u.sound={command(){},acknowledge(){}};
  u.message=()=>{};u.showCommandPulse=()=>{};u.drawInterface=()=>{};
- u.transportAtPointer=()=>null;u.maintenanceFacilityAtPointer=()=>site;
+ u.friendlyAtPointer=()=>null;u.bunkerAtPointer=()=>null;u.transportAtPointer=()=>null;u.maintenanceFacilityAtPointer=()=>site;
  u.enemyAtPointer=()=>enemy;u.terrainPoint=()=>({x:240,y:245});
  let orders=[],repairs=[];
  const rightClick=()=>{
@@ -70,7 +70,7 @@ test('maintenance routing never hides combat targets or removes explicit attack 
 
 test('sector capture timer must not rebuild complete 3D unit/building portrait catalog',()=>{
  const start=source.indexOf('  const tiles=this.game.territories.map');
- const end=source.indexOf('  const upgrades=UPGRADE_KINDS.map',start);
+ const end=source.indexOf('  const markup=',start);
  assert.ok(start>0&&end>start);
  const markup=source.slice(start,end);
  assert.ok(!markup.includes('t.progress'),'static markup cannot depend on changing capture progress');

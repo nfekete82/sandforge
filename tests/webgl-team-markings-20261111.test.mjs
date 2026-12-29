@@ -5,8 +5,8 @@ import {readFileSync} from 'node:fs';
 import {TEAM_MARKING_COLORS,HELICOPTER_STRIPES_REVISION,attachTeamMarkings,detachTeamMarkings}
  from '../scripts/webgl-team-markings.js';
 test('all infantry roles have no floating flag/armband planes; actual PBR uniform stays untouched',()=>{
- assert.equal(TEAM_MARKING_COLORS[0],'#198fe0');
- assert.equal(TEAM_MARKING_COLORS[1],'#e34e43');
+ assert.equal(TEAM_MARKING_COLORS[0],'#2c6799');
+ assert.equal(TEAM_MARKING_COLORS[1],'#a64b43');
  for(const owner of [0,1])for(const kind of ['infantry','heavy','medic','rocket','engineer']){
   const node=new THREE.Group(),detail=new THREE.Group();
   const realUniform=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),
@@ -43,42 +43,65 @@ test('authored soldier model keeps its genuine blue/red shoulder, chest and helm
  assert.doesNotMatch(logic,/patch\(group,'TeamArmband_/);
  assert.doesNotMatch(logic,/patch\(group,'TeamChestPatch'/);
 });
-test('tanks have turret flags, Humvees have door marks and bombers keep their wing marks',()=>{
- for(const [kind,tag] of [['tank','TeamArmourFlag'],['artillery','TeamArmourFlag'],
-  ['rover','TeamDoor_1'],['bomber','TeamAircraftWing_-1']]){
-  const entry={node:new THREE.Group()};
-  assert.ok(attachTeamMarkings(entry,0,kind,125,50).getObjectByName(tag),kind);
-  assert.equal(attachTeamMarkings(entry,1,kind,125,50).userData.owner,1);
-  assert.equal(entry.node.children.length,1);
+test('tank and artillery identification stays on the rotating armour, rover door marks and bomber wing paint follow the team',()=>{
+ for(const kind of ['tank','artillery','rover','bomber']){
+  const node=new THREE.Group(),detail=new THREE.Group(),turret=new THREE.Group();
+  turret.name='Tank_Turret';
+  const housing=new THREE.Mesh(new THREE.BoxGeometry(8,1,6),new THREE.MeshStandardMaterial());
+  turret.add(housing);detail.add(turret);node.add(detail);
+  const entry={node,detail};
+  for(const owner of [0,1]){
+   const marks=attachTeamMarkings(entry,owner,kind,125,50);
+   if(kind==='rover'){
+    assert.equal(marks.userData.owner,owner);
+    for(const side of [-1,1])assert.ok(marks.getObjectByName('TeamDoor_'+side));
+    assert.equal(node.children.length,2);
+   }else{
+    assert.equal(marks,null);
+    assert.equal(node.children.length,1);
+    if(kind==='bomber'){
+     const wing=detail.getObjectByName('SandforgeBomberFlushWingPaint');
+     assert.ok(wing.isMesh&&wing.geometry.attributes.uv);
+     assert.equal(detail.userData.sandforgeBomberWingPaintOwner,owner);
+     wing.geometry.computeBoundingBox();
+     assert.ok(wing.geometry.boundingBox.min.x<0&&wing.geometry.boundingBox.max.x>0);
+    }else{
+     assert.equal(housing.material.userData.sandforgeArmourPaintOwner,owner);
+     assert.equal(housing.parent,turret);
+    }
+   }
+  }
   detachTeamMarkings(entry);
  }
 });
-test('tank flags are mounted on the rotating GLB turret, not floating above the hull',()=>{
- const node=new THREE.Group(),model=new THREE.Group(),turret=new THREE.Group();
- turret.name='Tank_Turret';
- const housing=new THREE.Mesh(new THREE.BoxGeometry(.91,.37,.83),new THREE.MeshStandardMaterial());
- housing.position.set(0,1.20,-.13);turret.add(housing);model.add(turret);node.add(model);
- const entry={node,detail:model};
- const marking=attachTeamMarkings(entry,0,'tank',95,46);
- assert.equal(marking.parent,turret);
- const flag=marking.getObjectByName('TeamArmourFlag');
- const pole=marking.getObjectByName('TeamFlagpole');
- assert.ok(flag&&pole);
- assert.ok(flag.scale.x<.5&&flag.scale.y<.25,'flag must be small in model units');
- assert.ok(pole.position.y-pole.scale.y*.5<1.42,'mast begins at roof level');
- const prev=marking;
- assert.equal(attachTeamMarkings(entry,0,'tank',95,46),prev);
- turret.rotation.y=.9;
- assert.equal(marking.parent,turret,'insignia follows turret rotation automatically');
- const replacement=new THREE.Group(),turret2=turret.clone();
- replacement.add(turret2);entry.detail=replacement;
- assert.notEqual(attachTeamMarkings(entry,0,'tank',95,46),prev,
-  'replace old marker when streaming fallback becomes the GLB');
- assert.equal(entry.teamMarkings.parent,turret2);
+test('streamed tanks paint the real turret surface, preserve its maps and reuse the material across yaw changes',()=>{
+ const node=new THREE.Group(),entry={node};
+ let prev;
+ for(let stream=0;stream<2;stream++){
+  const model=new THREE.Group(),turret=new THREE.Group();
+  turret.name='Tank_Turret';
+  const original=new THREE.MeshStandardMaterial({map:new THREE.Texture(),normalMap:new THREE.Texture(),roughnessMap:new THREE.Texture()});
+  const housing=new THREE.Mesh(new THREE.BoxGeometry(.91,.37,.83),original);
+  housing.position.set(0,1.20,-.13);turret.add(housing);model.add(turret);
+  node.clear();node.add(model);entry.detail=model;
+  assert.equal(attachTeamMarkings(entry,0,'tank',95,46),null);
+  const paint=housing.material;
+  assert.notEqual(paint,original);assert.notEqual(paint,prev);
+  for(const role of ['map','normalMap','roughnessMap'])assert.equal(paint[role],original[role]);
+  const shader={vertexShader:'#include <common>\n#include <begin_vertex>',fragmentShader:'#include <common>\n#include <color_fragment>'};
+  paint.onBeforeCompile(shader);
+  assert.match(shader.fragmentShader,/sfArmourTop.*sfArmourHeight.*sfLeft.*sfRight/);
+  assert.match(shader.fragmentShader,/sfInk\*\.94/);
+  turret.rotation.y=.9;
+  attachTeamMarkings(entry,0,'tank',95,46);
+  assert.equal(housing.material,paint);assert.equal(housing.parent,turret);
+  assert.deepEqual(turret.children,[housing]);prev=paint;
+ }
  detachTeamMarkings(entry);
 });
 test('badges are cosmetic, never interactive and kept outside persistent game state',()=>{
- const entry={node:new THREE.Group()},group=attachTeamMarkings(entry,0,'tank');
+ const entry={node:new THREE.Group()},group=attachTeamMarkings(entry,0,'rover');
+ assert.equal(group.children.length,3);
  assert.ok(group.children.every(o=>o.userData.nonPlayable&&o.userData.visualOnly));
  assert.ok(readFileSync('scripts/webgl-battlefield.js','utf8').includes('detachTeamMarkings(e)'));
  assert.ok(readFileSync('scripts/build.mjs','utf8').includes('webgl-team-markings.js'));
